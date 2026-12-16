@@ -55,7 +55,7 @@
     const rm = {
       id: uid(), name, classYear: classYear || defaultClassYear(),
       seniorProject: "capstone-fall", graduation: "on-time", semesters: blankSemesters(),
-      customCourses: [], notes: "", updated: Date.now(),
+      customCourses: [], parked: [], notes: "", updated: Date.now(),
     };
     if (template) {
       if (template.key) { rm.template = template.key; rm.pristine = true; }
@@ -122,24 +122,26 @@
     }));
     const customIds = new Set(rm.customCourses.map((c) => c.id));
     const seen = new Set();
+    const take = (list, into) => (Array.isArray(list) ? list : []).forEach((raw) => {
+      let id = ALIAS.get(norm(raw)) || idMap.get(String(raw)) || null;
+      if (!id) {
+        // Unknown course code: keep it as a custom course rather than dropping it.
+        id = "X-" + norm(raw).toLowerCase();
+        if (!customIds.has(id)) {
+          rm.customCourses.push({ id, code: String(raw).slice(0, 24), title: "(not in planner catalog)", cat: "domain", prereq: [], note: "" });
+          customIds.add(id);
+        }
+      }
+      if (!seen.has(id)) { seen.add(id); into.push(id); }
+    });
     SEM_KEYS.forEach((k) => {
       const src = obj.semesters[k];
       if (!src) return;
       rm.semesters[k].abroad = !!src.abroad && k !== "prior" && !isSummer(k);
-      (Array.isArray(src.courses) ? src.courses : []).forEach((raw) => {
-        let id = ALIAS.get(norm(raw)) || idMap.get(String(raw)) || null;
-        if (!id) {
-          // Unknown course code: keep it as a custom course rather than dropping it.
-          id = "X-" + norm(raw).toLowerCase();
-          if (!customIds.has(id)) {
-            rm.customCourses.push({ id, code: String(raw).slice(0, 24), title: "(not in planner catalog)", cat: "domain", prereq: [], note: "" });
-            customIds.add(id);
-          }
-        }
-        if (!seen.has(id)) { seen.add(id); rm.semesters[k].courses.push(id); }
-      });
+      take(src.courses, rm.semesters[k].courses);
       if (isSummer(k)) rm.semesters[k].on = !!src.on || rm.semesters[k].courses.length > 0;
     });
+    take(obj.parked, rm.parked);
     rm.graduation = GRAD[obj.graduation] ? obj.graduation : "on-time";
     // A file with courses after its graduation semester (edited by hand) keeps them: plan on time.
     if (SEM_KEYS.some((k, i) => i > lastIdx(rm) && rm.semesters[k].courses.length)) rm.graduation = "on-time";
@@ -162,7 +164,7 @@
     return {
       format: FORMAT, version: 1, exported: new Date().toISOString(),
       name: rm.name, classYear: rm.classYear, graduation: gradOf(rm), seniorProject: rm.seniorProject,
-      semesters, customCourses: rm.customCourses, notes: rm.notes,
+      semesters, ...(rm.parked.length ? { parked: rm.parked.slice() } : {}), customCourses: rm.customCourses, notes: rm.notes,
     };
   }
 
@@ -177,7 +179,7 @@
   const codeOf = (c) => (c ? c.code || c.id : "?");
   const catsOf = (c) => [c.cat, ...(c.also || [])];
   const hue = (cat) => "hue-" + (D.CATEGORIES[cat] || D.CATEGORIES.domain).hue;
-  const semLabel = (k) => SEMS.find((s) => s.key === k).label;
+  const semLabel = (k) => (k === "parked" ? "Parking lot" : SEMS.find((s) => s.key === k).label);
   const isSummer = (k) => !!(SEMS.find((s) => s.key === k) || {}).summer;
   // ---------- Graduation timing ----------
   const GRAD = D.GRADUATION;
@@ -193,7 +195,11 @@
   const ABROAD_POLICY = "https://educationabroad.davidson.edu/index.cfm?FuseAction=Abroad.ViewLink&Parent_ID=0&Link_ID=86BC469D-26B9-58D3-F5A7E43066CEC1BA";
   const isTransfer = (c) => !!c && !!c.custom && c.cat === "transfer";
   // Can this course go in this term? Summer terms must be switched on and take transfer credit only.
+  // The parking lot holds courses that aren't scheduled yet (e.g., after choosing to graduate early).
+  const PARK = "parked";
+  const isParked = (id, rm = active()) => rm.parked.includes(id);
   function canPlace(rm, id, k) {
+    if (k === PARK) return true;
     if (!inPlan(rm, k)) return false; // after graduation
     if (!isSummer(k)) return true;
     return !!rm.semesters[k].on && isTransfer(getCourse(id, rm));
@@ -378,6 +384,11 @@
     const advice = projectAdvice(rm);
     if (advice) addIssue("warn", esc(advice), null);
 
+    if (rm.parked.length) {
+      const n = rm.parked.length;
+      addIssue("warn", `${n} course${n === 1 ? " is" : "s are"} in the parking lot. Drag ${n === 1 ? "it" : "them"} into a semester, or remove ${n === 1 ? "it" : "them"}. Parked courses don't count toward the major.`, null);
+    }
+
     let majorCount = 0;
     SEM_KEYS.forEach((k) => rm.semesters[k].courses.forEach((id) => { const c = getCourse(id, rm); if (c && !c.prereqOnly) majorCount++; }));
     majorCount += projectCards(rm).length;
@@ -560,11 +571,12 @@
 
   function catalogItem(c, rm) {
     const placed = placementOf(c.id, rm) >= 0;
+    const parked = !placed && isParked(c.id, rm);
     const pre = c.prereq ? "Prereq: " + summarize(c.prereq) : c.checkCatalog ? "Prereqs: check catalog"
       : c.custom ? (c.cat === "transfer" ? "Transfer credit" : "Custom course")
       : meaningfulText(c.prereqText) ? "Restrictions: see details" : "No prerequisites";
     const aka = c.aliases && c.aliases.length ? ` <span style="font-weight:500;color:var(--text-3)">/ ${esc(c.aliases.join(" / "))}</span>` : "";
-    return `<li class="cat-item ${hue(c.cat)}${placed ? " placed" : ""}" draggable="true" data-id="${esc(c.id)}" tabindex="0" title="${esc(`${codeOf(c)}: ${c.title}\n${pre}\n${placed ? "Already in your plan. Drag to move it." : "Drag onto a semester"}`)}">
+    return `<li class="cat-item ${hue(c.cat)}${placed ? " placed" : ""}" draggable="true" data-id="${esc(c.id)}" tabindex="0" title="${esc(`${codeOf(c)}: ${c.title}\n${pre}\n${placed ? "Already in your plan. Drag to move it." : parked ? "In your parking lot. Press + to schedule it." : "Drag onto a semester"}`)}">
       <span class="code"><span class="cc">${esc(codeOf(c))}${aka}</span>${c.core ? ` <span class="tag-core hue-indigo">Core</span>` : ""}${c.prereqOnly ? ` <span class="tag-core hue-slate" title="Major prerequisite: doesn't count toward the 10-course minimum">Prereq</span>` : ""}</span>
       <span class="title">${esc(c.title)}</span>
       <span class="pre">${esc(pre)}${notRecent(c) ? ` · <span class="stale" title="Not on the course schedule ${esc(SCHED.firstTerm)} – ${esc(SCHED.lastTerm)}">not offered recently</span>` : ""}</span>
@@ -578,9 +590,11 @@
     $$(".column", board).forEach((el) => el.remove());
     const frag = document.createDocumentFragment();
     const shown = SEMS.filter((s) => inPlan(rm, s.key) && (!s.summer || rm.semesters[s.key].on));
+    const parking = rm.parked.length > 0;
     // Summer columns are narrower; the CSS uses these counts for the board's minimum width.
-    board.style.gridTemplateColumns = shown.map((s) => s.summer ? "minmax(var(--sum-min), .72fr)" : "minmax(var(--col-min), 1fr)").join(" ");
-    board.style.setProperty("--n-reg", shown.filter((s) => !s.summer).length);
+    board.style.gridTemplateColumns = shown.map((s) => s.summer ? "minmax(var(--sum-min), .72fr)" : "minmax(var(--col-min), 1fr)").join(" ")
+      + (parking ? " minmax(var(--col-min), 1fr)" : "");
+    board.style.setProperty("--n-reg", shown.filter((s) => !s.summer).length + (parking ? 1 : 0));
     board.style.setProperty("--n-sum", shown.filter((s) => s.summer).length);
     board.classList.toggle("has-summer", shown.some((s) => s.summer));
     shown.forEach((s) => {
@@ -626,6 +640,19 @@
         </div>`;
       frag.appendChild(col);
     });
+    if (parking) {
+      const col = document.createElement("div");
+      col.className = "column parking";
+      col.dataset.sem = PARK;
+      col.innerHTML = `
+        <div class="col-head">
+          <div class="col-title"><h3><span class="p-sign" aria-hidden="true">P</span>Parking lot</h3><span class="load" title="${rm.parked.length} parked">${rm.parked.length}</span></div>
+          <div class="col-sub"><span>Not scheduled</span></div>
+        </div>
+        <div class="col-note">Drag these into a semester, or remove them. They don't count toward the major until they're scheduled.</div>
+        <div class="col-body">${rm.parked.map((id) => cardHtml(id, rm)).join("")}</div>`;
+      frag.appendChild(col);
+    }
     board.appendChild(frag);
     board.classList.toggle("hide-lines", !$("#showLines").checked);
     applySelectionClasses();
@@ -759,6 +786,7 @@
       return;
     }
     const idx = placementOf(c.id, rm);
+    const parked = isParked(c.id, rm);
     const info = analysis.cards.get(c.id);
     const evalIdx = idx >= 0 ? idx : Infinity;
     const tree = c.prereq ? evalNode(c.prereq, evalIdx, placedIndex(rm, c.id)) : null;
@@ -766,7 +794,8 @@
     const catNames = catsOf(c).map((x) => D.CATEGORIES[x]?.label).filter(Boolean);
 
     const semOptions = SEMS.filter((s) => inPlan(rm, s.key) && (!s.summer || rm.semesters[s.key].on))
-      .map((s) => `<option value="${s.key}"${s.key === SEM_KEYS[idx] ? " selected" : ""}>${esc(s.label)} · ${esc(termLabel(rm, s.key))}</option>`).join("");
+      .map((s) => `<option value="${s.key}"${s.key === SEM_KEYS[idx] ? " selected" : ""}>${esc(s.label)} · ${esc(termLabel(rm, s.key))}</option>`).join("")
+      + `<option value="${PARK}"${parked ? " selected" : ""}>Parking lot (not scheduled)</option>`;
     body.innerHTML = `
       <div class="det-head ${hue(c.cat)}">
         <div class="code">${esc(codeOf(c))}</div>
@@ -780,8 +809,8 @@
       <div class="det-section">
         <h4>In your plan</h4>
         <div class="row-actions">
-          <select class="select select-sm" id="detSem" aria-label="Semester">${idx < 0 ? `<option value="" selected>Not planned</option>` : ""}${semOptions}</select>
-          ${idx >= 0 ? `<button class="btn btn-sm" data-remove="${esc(c.id)}">Remove</button>` : `<button class="btn btn-sm btn-primary" data-add="${esc(c.id)}">Add to plan</button>`}
+          <select class="select select-sm" id="detSem" aria-label="Semester">${idx < 0 && !parked ? `<option value="" selected>Not planned</option>` : ""}${semOptions}</select>
+          ${idx >= 0 || parked ? `<button class="btn btn-sm" data-remove="${esc(c.id)}">Remove</button>` : `<button class="btn btn-sm btn-primary" data-add="${esc(c.id)}">Add to plan</button>`}
           ${c.custom ? `<button class="btn btn-sm" data-editcustom="${esc(c.id)}">Edit</button><button class="btn btn-sm btn-danger-ghost" data-deletecustom="${esc(c.id)}">Delete</button>` : ""}
         </div>
       </div>
@@ -800,6 +829,7 @@
   // ---------- Mutations ----------
   function removeEverywhere(rm, id) {
     SEM_KEYS.forEach((k) => { rm.semesters[k].courses = rm.semesters[k].courses.filter((x) => x !== id); });
+    rm.parked = rm.parked.filter((x) => x !== id);
   }
 
   function placeCourse(id, semKey, index) {
@@ -811,7 +841,7 @@
       return false;
     }
     removeEverywhere(rm, id);
-    const list = rm.semesters[semKey].courses;
+    const list = semKey === PARK ? rm.parked : rm.semesters[semKey].courses;
     const i = index == null || index > list.length ? list.length : index;
     list.splice(i, 0, id);
     pendingFocus = id;
@@ -926,6 +956,7 @@
       if (i <= last) return;
       const s = rm.semesters[k];
       moved += s.courses.length;
+      rm.parked.push(...s.courses);
       s.courses = []; s.abroad = false;
       if (isSummer(k)) s.on = false;
     });
@@ -943,7 +974,7 @@
     if (selectedId && placementOf(selectedId, rm) < 0) selectedId = null;
     commit();
     const notes = [];
-    if (moved) notes.push(`${moved} course${moved === 1 ? "" : "s"} from later semesters went back to the course list.`);
+    if (moved) notes.push(`${moved} course${moved === 1 ? "" : "s"} from later semesters moved to the parking lot.`);
     if (wasAbroad) notes.push(`${semLabel(SEM_KEYS[last])} is your final semester now, so it's no longer marked abroad.`);
     if (capstoneMoved) notes.push(`Your capstone moved to ${capstoneMoved}, the usual semester for this timing.`);
     const msg = `Graduating ${gradDate(rm)}.${notes.length ? " " + notes.join(" ") : ""}`;
@@ -1427,10 +1458,12 @@
       <div class="dlg-actions"><button class="btn" data-close>Close</button></div></div>`, true);
     const baseSel = $("#cmpBase"), otherSel = $("#cmpOther");
 
-    const semRows = (list) => SEMS.filter((s) => list.some((r) => inPlan(r, s.key) && (!s.summer || r.semesters[s.key].on)));
+    const semRows = (list) => SEMS.filter((s) => list.some((r) => inPlan(r, s.key) && (!s.summer || r.semesters[s.key].on)))
+      .concat(list.some((r) => r.parked.length) ? [{ key: PARK, label: "Parking lot" }] : []);
+    const coursesIn = (r, k) => (k === PARK ? r.parked : r.semesters[k].courses);
     const offCell = (r, k) => !inPlan(r, k) ? '<span class="cmp-none" title="After graduation">graduated</span>'
       : isSummer(k) && !r.semesters[k].on ? '<span class="cmp-none">—</span>' : null;
-    const semOf = (r, id) => SEM_KEYS.find((k) => r.semesters[k].courses.includes(id));
+    const semOf = (r, id) => SEM_KEYS.find((k) => r.semesters[k].courses.includes(id)) || (r.parked.includes(id) ? PARK : undefined);
     const statRows = (results) => {
       const cell = (fn) => results.map((x) => `<td class="${x.r.id === store.activeId ? "current" : ""}">${fn(x)}</td>`).join("");
       return `<tr><th>Class of</th>${cell((x) => x.r.classYear)}</tr>
@@ -1443,7 +1476,7 @@
     };
     const head = (r) => `<th class="${r.id === store.activeId ? "current" : ""}">${esc(r.name)}<br><button class="btn btn-sm" style="margin-top:6px" data-open="${esc(r.id)}">${r.id === store.activeId ? "Current" : "Open"}</button></th>`;
     const extras = (r, k) => projectCards(r).filter((p) => p.sem === k).map((p) => `<span>${esc(p.code)}</span>`);
-    const wrapCodes = (r, k, list) => `<div class="codes">${list.join("") || '<span class="none">—</span>'}</div>${r.semesters[k].abroad ? '<div class="cmp-abroad">✈ abroad</div>' : ""}`;
+    const wrapCodes = (r, k, list) => `<div class="codes">${list.join("") || '<span class="none">—</span>'}</div>${k !== PARK && r.semesters[k].abroad ? '<div class="cmp-abroad">✈ abroad</div>' : ""}`;
 
     function drawPair() {
       const A = byId(base), B = byId(other);
@@ -1452,7 +1485,7 @@
       const codes = (r, k, o, side) => {
         const off = offCell(r, k);
         if (off) return off;
-        const list = r.semesters[k].courses.map((id) => {
+        const list = coursesIn(r, k).map((id) => {
           const ok = semOf(o, id);
           const code = esc(codeOf(getCourse(id, r)));
           if (!ok) { counts[side]++; return side === "base" ? `<span class="only-base" title="Only in “${esc(r.name)}”">− ${code}</span>` : `<span class="only-cmp" title="Only in “${esc(r.name)}”">+ ${code}</span>`; }
@@ -1472,11 +1505,11 @@
     }
     function drawAll() {
       const results = rms.map((r) => ({ r, a: analyze(r) }));
-      const sets = rms.map((r) => new Set(SEM_KEYS.flatMap((k) => r.semesters[k].courses)));
+      const sets = rms.map((r) => new Set(SEM_KEYS.flatMap((k) => r.semesters[k].courses).concat(r.parked)));
       const codes = (r, i, k) => {
         const off = offCell(r, k);
         if (off) return off;
-        const list = r.semesters[k].courses.map((id) => {
+        const list = coursesIn(r, k).map((id) => {
           const unique = sets.every((s, j) => j === i || !s.has(id));
           return `<span class="${unique ? "unique" : ""}" title="${unique ? "Only in this roadmap" : ""}">${esc(codeOf(getCourse(id, r)))}</span>`;
         });
@@ -1756,12 +1789,13 @@
         const rm = active(); const k = el.dataset.summerOff;
         const n = rm.semesters[k].courses.length;
         const off = () => {
+          rm.parked.push(...rm.semesters[k].courses);
           rm.semesters[k].on = false; rm.semesters[k].courses = [];
           if (selectedId && placementOf(selectedId, rm) < 0) selectedId = null;
           commit();
         };
         if (!n) { off(); return; }
-        confirmDialog(`Remove ${termLabel(rm, k)}?`, `Its ${n} transfer ${n === 1 ? "course comes" : "courses come"} off your plan. ${n === 1 ? "It stays" : "They stay"} in your custom courses, so you can search the catalog to place ${n === 1 ? "it" : "them"} elsewhere.`, "Remove")
+        confirmDialog(`Remove ${termLabel(rm, k)}?`, `Its ${n} transfer ${n === 1 ? "course moves" : "courses move"} to the parking lot, so you can drag ${n === 1 ? "it" : "them"} into another semester.`, "Remove")
           .then((ok) => { if (ok) off(); });
         return;
       }
@@ -1793,9 +1827,11 @@
         if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
           e.preventDefault();
           const step = e.key === "ArrowRight" ? 1 : -1;
-          let j = idx + step;
+          if (isParked(id)) { if (step > 0) return; }
+          let j = isParked(id) ? SEM_KEYS.length - 1 : idx + step;
           while (j >= 0 && j < SEM_KEYS.length && !canPlace(active(), id, SEM_KEYS[j])) j += step;
           if (j >= 0 && j < SEM_KEYS.length) placeCourse(id, SEM_KEYS[j]);
+          else if (step > 0 && idx > 0) placeCourse(id, PARK);
           return;
         }
       }

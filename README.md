@@ -23,7 +23,8 @@ The same information appears in the app's **About** dialog.
 - One column per semester, from "Before declaring" through Senior Spring, with course cards color-coded by area (statistics, computing, data engineering, machine learning, visualization, ethics, math, domain, transfer).
 - Drag and drop from the course catalog, or press **+** to place a course in the earliest semester where its prerequisites are met. CatWalk leaves room for any missing prerequisite chain.
 - **Prerequisite lines** connect each course to the earlier course that satisfies it; dashed lines mean "recommended." Selecting a card highlights its whole chain in front of the other cards.
-- **Graduating early:** each roadmap can graduate on time, one semester early (December of senior year) or two semesters early (May of junior year). Later semesters leave the board, and their courses go back to the course list (with Undo).
+- **Graduating early:** each roadmap can graduate on time, one semester early (December of senior year) or two semesters early (May of junior year). Later semesters leave the board, and their courses move to the parking lot (with Undo).
+- **Parking lot:** a holding column at the end of the board for courses that aren't scheduled yet. It appears while it holds courses: ones from semesters dropped by graduating early or by removing a summer term, or ones a student parks (Course details → Parking lot, or → on a final-semester card). Parked courses don't count toward the major; a checklist warning reminds students to schedule or remove them.
 - **Senior project:** fall capstone, spring capstone, or two-semester thesis. The locked CIS 495/496 cards are placed automatically, in semesters that fit the graduation timing. Following CIS guidance, warnings flag a spring capstone for on-time graduates (fall is strongly recommended), a thesis for early graduates (generally a one-semester capstone instead), and a junior-fall capstone for students graduating a year early.
 - **Study abroad:** mark a semester as abroad and add pre-approved transfer courses. Following [Davidson policy](https://educationabroad.davidson.edu/index.cfm?FuseAction=Abroad.ViewLink&Parent_ID=0&Link_ID=86BC469D-26B9-58D3-F5A7E43066CEC1BA), the final semester can't be marked abroad at all, and the semester before it can be marked abroad only with a warning that it needs advance approval. On time, those are Senior Spring and Senior Fall; they move earlier for students graduating early.
 - **Optional summer terms** (rising junior and rising senior summers) that accept transfer credit only.
@@ -202,6 +203,7 @@ semesters:
   jr-spring:   { abroad: true,  courses: [X-abc123] }
   sr-fall:     { abroad: false, courses: [CSC 362] }
   sr-spring:   { abroad: false, courses: [DAT 342] }
+parked: [CSC 374]               # optional: courses in the parking lot (not scheduled)
 customCourses:
   - { id: X-abc123, code: Transfer, title: Statistics abroad, cat: transfer, prereq: [], note: "" }
   - { id: X-def456, code: STA 210, title: Regression (summer), cat: transfer, prereq: [], note: "" }

@@ -316,6 +316,10 @@ body.resizing { cursor: row-resize; user-select: none; }
 .sun { color: #f59e0b; flex: none; vertical-align: -2px; margin-right: 5px; }
 .column.summer .col-title h3 { display: flex; align-items: center; }
 .add-summer { display: flex; align-items: center; justify-content: center; }
+.column.parking { background: transparent; border-style: dashed; border-color: color-mix(in srgb, #2563eb 40%, var(--border)); }
+.column.parking .col-title h3 { display: flex; align-items: center; gap: 6px; }
+.p-sign { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 4px; background: #2563eb; color: #fff; font-size: 11.5px; font-weight: 800; }
+.column.parking .col-note { padding-top: 0; }
 .column.abroad { background: var(--col-abroad), var(--surface-2); border-color: color-mix(in srgb, #0891b2 45%, var(--border)); }
 .column.drag-over { border-color: var(--accent); background: var(--accent-soft); }
 .col-head { padding: 11px 12px 8px; border-bottom: 1px solid var(--border); }
