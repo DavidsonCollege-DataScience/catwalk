@@ -1037,6 +1037,8 @@
     document.body.appendChild(el);
 
     const audio = el.querySelector("audio");
+    const vol = Number(egg.volume ?? 0.5);
+    audio.volume = Math.min(1, Math.max(0, Number.isFinite(vol) ? vol : 0.5)); // starting volume; the slider still goes to 100%
     const frag = egg.start > 0 ? `#t=${Number(egg.start)}` : "";
     let turned = false, lookedUp = false;
     const turnOnce = () => { if (!turned) { turned = true; cardsTurn(); } };

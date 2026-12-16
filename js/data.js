@@ -360,7 +360,7 @@ window.DS_DATA = (function () {
     // 30-second preview of Right Said Fred's "I'm Too Sexy" (no ads, no account). `track` is the
     // iTunes track ID: if the `preview` link ever stops working, CatWalk searches iTunes for
     // `search` and takes that track's fresh link. `start` skips that many seconds into the
-    // preview. Set to null to turn the egg off.
+    // preview; `volume` is the starting volume (0 to 1). Set to null to turn the egg off.
     easterEgg: {
       word: "catwalk",
       track: 715829705,
@@ -368,6 +368,7 @@ window.DS_DATA = (function () {
       preview: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/a2/aa/3c/a2aa3c56-b1db-64f8-24fc-61b0cd33149b/mzaf_16162324708631397233.plus.aac.p.m4a",
       link: "https://music.apple.com/us/album/im-too-sexy/715829294?i=715829705",
       start: 0,
+      volume: 0.5, // starting volume, 0 to 1
     },
     // Public source code (top-bar GitHub button and About page).
     repo: "https://github.com/DavidsonCollege-DataScience/catwalk",
