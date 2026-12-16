@@ -1122,16 +1122,20 @@
   const canEmbedYouTube = /^https?:$/.test(location.protocol);
 
   // ---------- Easter egg ----------
-  // "I'm a model, you know what I mean, and I do my little turn on the catwalk."
+  // A song preview, a GIF and a little turn for every card, centered over the board.
   // Audio is Apple's free 30-second preview: no ads, no account, and it works from file:// too.
-  let eggTimer = null;
+  let eggTimer = null, eggReturnFocus = null;
   function closeEgg() {
     clearTimeout(eggTimer);
     const el = $("#egg");
     if (!el || el.classList.contains("egg-out")) return;
     el.classList.add("egg-out"); // CSS fades the pop-up away
     const audio = el.querySelector("audio");
-    const finish = () => { if (audio) { audio.pause(); audio.removeAttribute("src"); audio.load(); } el.remove(); };
+    const finish = () => {
+      if (audio) { audio.pause(); audio.removeAttribute("src"); audio.load(); }
+      el.remove();
+      if (eggReturnFocus && eggReturnFocus.isConnected && !document.querySelector("dialog[open]")) eggReturnFocus.focus({ preventScroll: true });
+    };
     if (audio && !audio.paused) fadeAudio(audio, 500, finish); else setTimeout(finish, 300);
   }
   // Ramp the volume to 0 over `ms`, then call done. (iPhones and iPads don't let pages set the
@@ -1181,19 +1185,24 @@
     const egg = D.easterEgg;
     if (!egg || !(egg.preview || egg.track) || $("#egg")) return;
     const el = document.createElement("div");
-    el.id = "egg"; el.className = "egg"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "On the catwalk");
-    el.innerHTML = `<div class="egg-head"><span>…and I do my little turn on the catwalk</span><button type="button" class="icon-x" aria-label="Stop and close">×</button></div>
+    el.id = "egg"; el.className = "egg-layer";
+    el.innerHTML = `<div class="egg" role="dialog" aria-label="On the CatWalk">
+      <div class="egg-head"><span>Take a turn on the CatWalk, Wildcat.</span><button type="button" class="icon-x" aria-label="Stop and close">×</button></div>
       <div class="egg-body">
         ${eggGif(egg.gif)}
         <div class="egg-track"><b>I'm Too Sexy</b> · Right Said Fred</div>
         <audio controls preload="auto" aria-label="I'm Too Sexy, 30-second preview"></audio>
         <p class="egg-msg" hidden>The preview couldn't load right now.</p>
         <div class="egg-foot"><span>30-second preview</span>${egg.link ? `<a href="${esc(egg.link)}" target="_blank" rel="noopener">Listen on Apple Music ↗</a>` : ""}</div>
-      </div>`;
+      </div>
+    </div>`;
     el.querySelector("button").addEventListener("click", closeEgg);
+    el.addEventListener("click", (e) => { if (e.target === el) closeEgg(); }); // click outside the card
     const gif = el.querySelector(".egg-gif video, .egg-gif img");
     if (gif) gif.addEventListener("error", () => gif.closest(".egg-gif").remove());
+    eggReturnFocus = document.activeElement;
     document.body.appendChild(el);
+    el.querySelector(".icon-x").focus({ preventScroll: true });
 
     const audio = el.querySelector("audio");
     const vol = Number(egg.volume ?? 0.5);
