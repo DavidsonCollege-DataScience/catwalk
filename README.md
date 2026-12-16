@@ -13,7 +13,7 @@ Once GitHub Pages is enabled, the live site will be at <https://davidsoncollege-
 - **What it is.** Davidson students can design their own Data Science major through CIS. CatWalk is a "wargaming" tool for that major. Students sketch semester-by-semester plans, see how prerequisites chain together, and compare different routes. It doesn't check which courses will actually be offered in a given term.
 - **Who made it.** Prof. Benbow in the Davidson Data Science department built CatWalk for students and advisers. Questions, corrections or ideas: [pebenbow@davidson.edu](mailto:pebenbow@davidson.edu?subject=CatWalk), or open an issue in this repository.
 - **Where the course data comes from.** Prerequisites follow the [Davidson College 2026–27 Catalog](https://catalog.davidson.edu/preview_program.php?catoid=28&poid=1794). Course titles and offering history come from Davidson's public course schedule API (see [Course schedule snapshot](#course-schedule-snapshot)).
-- **Privacy.** There are no accounts, no tracking and no server. Roadmaps are saved only in the student's browser (`localStorage`) and in files they choose to export. The page loads one small library (js-yaml, for YAML files) from jsDelivr, YouTube (privacy-enhanced mode) loads only when a video is shown, and Apple's iTunes servers are contacted only when someone finds the easter egg.
+- **Privacy.** There are no accounts, no tracking and no server. Roadmaps are saved only in the student's browser (`localStorage`) and in files they choose to export. The page loads one small library (js-yaml, for YAML files) from jsDelivr, YouTube (privacy-enhanced mode) loads only when a video is shown, and Apple's iTunes servers and GIPHY are contacted only when someone finds the easter egg.
 
 The same information appears in the app's **About** dialog.
 
@@ -107,6 +107,7 @@ The keys keep their original `dsplanner.` prefix so existing roadmaps survive th
 - [js-yaml](https://github.com/nodeca/js-yaml) 4.1.0 from jsDelivr, for YAML import and export only. If it fails to load, JSON still works.
 - A YouTube embed (youtube-nocookie.com) in the Help dialog, once a video is set.
 - Apple's public [iTunes Search API](https://performance-partners.apple.com/search-api) and its 30-second preview audio, for the easter egg only.
+- A GIPHY clip (loaded from media.giphy.com, credited with a link back to GIPHY), also for the easter egg only.
 - A modern browser: Chrome, Edge, Firefox or Safari from 2023 or later. The CSS uses `color-mix()`.
 
 ## Running locally
@@ -160,7 +161,7 @@ Prerequisites follow the catalog text. Where the catalog still cites the retired
 ### Other settings
 
 - **Checklist rules** (`RULES`), **sample roadmaps** (`TEMPLATES`) and **senior-project options** (`SENIOR_PROJECTS`) are also in `data.js`.
-- **Easter egg:** `easterEgg` controls a hidden surprise: type its `word` outside a text box, or triple-click the logo. It plays Apple's free 30-second song preview (no ads, no account, and it works from `file://`). `preview` is the clip's link, `track` is the iTunes track ID and `search` the iTunes search terms, used to find a fresh link if that one stops working, `link` is the "Listen on Apple Music" attribution, `start` skips seconds into the clip, and `volume` sets the starting volume (0 to 1; default 0.5). Set it to `null` to turn it off.
+- **Easter egg:** `easterEgg` controls a hidden surprise: type its `word` outside a text box, or triple-click the logo. It plays Apple's free 30-second song preview (no ads, no account, and it works from `file://`). `preview` is the clip's link, `track` is the iTunes track ID and `search` the iTunes search terms, used to find a fresh link if that one stops working, `link` is the "Listen on Apple Music" attribution, `start` skips seconds into the clip, `volume` sets the starting volume (0 to 1; default 0.5), and `gif` picks the silent GIPHY clip shown while it plays (`id`, `page` for the credit link, `alt` text; `null` to leave it out). Set it to `null` to turn it off.
 - **Help video:** paste any YouTube link (`watch?v=`, `youtu.be/` or `shorts/`) into `helpVideo`. Until then, Help says the video is coming soon.
 
 ## Course schedule snapshot

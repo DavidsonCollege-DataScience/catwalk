@@ -369,6 +369,13 @@ window.DS_DATA = (function () {
       link: "https://music.apple.com/us/album/im-too-sexy/715829294?i=715829705",
       start: 0,
       volume: 0.5, // starting volume, 0 to 1
+      // GIPHY clip shown (silent, looping) while the song plays. Loaded from GIPHY, credited
+      // with a link back to `page`. Set to null to leave it out.
+      gif: {
+        id: "K2hWvw8FEava8",
+        page: "https://giphy.com/gifs/zoolander-walk-off-derek-K2hWvw8FEava8",
+        alt: "The runway walk-off from Zoolander",
+      },
     },
     // Public source code (top-bar GitHub button and About page).
     repo: "https://github.com/DavidsonCollege-DataScience/catwalk",

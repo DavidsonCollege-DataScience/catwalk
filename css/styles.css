@@ -515,6 +515,11 @@ body.resizing { cursor: row-resize; user-select: none; }
 }
 .egg-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px 8px 12px; font-size: 12.5px; font-weight: 600; font-style: italic; }
 .egg-body { padding: 12px; background: linear-gradient(135deg, #1f2937, #7a0a1c); color: #fff; }
+.egg-gif { position: relative; margin: 0 0 10px; border-radius: 8px; overflow: hidden; background: #000; aspect-ratio: 2 / 1; }
+.egg-gif video, .egg-gif img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.egg-gif figcaption { position: absolute; right: 6px; bottom: 5px; font-size: 10.5px; }
+.egg-gif figcaption a { color: #fff; text-decoration: none; background: rgba(0,0,0,.55); padding: 1px 6px; border-radius: 4px; }
+.egg-gif figcaption a:hover { text-decoration: underline; }
 .egg-track { font-size: 13px; margin-bottom: 8px; }
 .egg-body audio { display: block; width: 100%; height: 40px; }
 .egg-body audio[hidden] { display: none; }

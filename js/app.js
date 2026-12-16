@@ -1021,6 +1021,16 @@
     if (!hit) throw new Error("no preview");
     return hit.previewUrl;
   }
+  // GIPHY's MP4 rendition is far lighter than the .gif; people who prefer reduced motion get a still.
+  function eggGif(g) {
+    if (!g || !g.id) return "";
+    const base = `https://media.giphy.com/media/${encodeURIComponent(g.id)}`;
+    const still = `${base}/480w_s.jpg`;
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? `<img src="${still}" alt="${esc(g.alt || "")}">`
+      : `<video src="${base}/giphy.mp4" poster="${still}" muted loop autoplay playsinline aria-label="${esc(g.alt || "")}"></video>`;
+    return `<figure class="egg-gif">${media}<figcaption><a href="${esc(g.page || "https://giphy.com")}" target="_blank" rel="noopener">via GIPHY</a></figcaption></figure>`;
+  }
   function strikeAPose() {
     const egg = D.easterEgg;
     if (!egg || !(egg.preview || egg.track) || $("#egg")) return;
@@ -1028,12 +1038,15 @@
     el.id = "egg"; el.className = "egg"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "On the catwalk");
     el.innerHTML = `<div class="egg-head"><span>…and I do my little turn on the catwalk</span><button type="button" class="icon-x" aria-label="Stop and close">×</button></div>
       <div class="egg-body">
+        ${eggGif(egg.gif)}
         <div class="egg-track"><b>I'm Too Sexy</b> · Right Said Fred</div>
         <audio controls preload="auto" aria-label="I'm Too Sexy, 30-second preview"></audio>
         <p class="egg-msg" hidden>The preview couldn't load right now.</p>
         <div class="egg-foot"><span>30-second preview</span>${egg.link ? `<a href="${esc(egg.link)}" target="_blank" rel="noopener">Listen on Apple Music ↗</a>` : ""}</div>
       </div>`;
     el.querySelector("button").addEventListener("click", closeEgg);
+    const gif = el.querySelector(".egg-gif video, .egg-gif img");
+    if (gif) gif.addEventListener("error", () => gif.closest(".egg-gif").remove());
     document.body.appendChild(el);
 
     const audio = el.querySelector("audio");
@@ -1117,7 +1130,7 @@
       <h3>Where the course data comes from</h3>
       <p>Prerequisites follow the <a href="https://catalog.davidson.edu/preview_program.php?catoid=28&amp;poid=1794" target="_blank" rel="noopener">Davidson College 2026–27 Catalog</a>. Course titles and offering history come from ${sched}. Always confirm details in the catalog.</p>
       <h3>Your privacy</h3>
-      <p>There are no accounts and no tracking. Roadmaps are saved only in this browser, and nothing is sent to a server. Clearing your browser data deletes them, so use <b>Export</b> to keep a copy. The page loads one small library (for YAML files) from jsDelivr, YouTube loads only when a video is shown, and Apple Music is contacted only if you find the easter egg.</p>
+      <p>There are no accounts and no tracking. Roadmaps are saved only in this browser, and nothing is sent to a server. Clearing your browser data deletes them, so use <b>Export</b> to keep a copy. The page loads one small library (for YAML files) from jsDelivr, YouTube loads only when a video is shown, and Apple Music and GIPHY are contacted only if you find the easter egg.</p>
       <p class="about-actions"><button type="button" class="btn btn-sm btn-danger-ghost" data-wipe-open>Delete all my CatWalk data…</button></p>
       <div class="dlg-actions"><button type="button" class="btn" data-help>How to use it</button><button type="button" class="btn btn-primary" data-close>Close</button></div></div>`);
     dialog.classList.add("help");
