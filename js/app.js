@@ -54,12 +54,13 @@
   function makeRoadmap(name, template, classYear) {
     const rm = {
       id: uid(), name, classYear: classYear || defaultClassYear(),
-      seniorProject: "capstone-fall", semesters: blankSemesters(),
+      seniorProject: "capstone-fall", graduation: "on-time", semesters: blankSemesters(),
       customCourses: [], notes: "", updated: Date.now(),
     };
     if (template) {
       if (template.key) { rm.template = template.key; rm.pristine = true; }
       rm.seniorProject = template.seniorProject || rm.seniorProject;
+      if (template.graduation) rm.graduation = template.graduation;
       rm.customCourses = (template.customCourses || []).map((c) => ({ prereq: [], note: "", ...JSON.parse(JSON.stringify(c)) }));
       Object.entries(template.semesters || {}).forEach(([k, list]) => { if (rm.semesters[k]) rm.semesters[k].courses = list.slice(); });
       (template.abroad || []).forEach((k) => { if (rm.semesters[k]) rm.semesters[k].abroad = true; });
@@ -124,7 +125,7 @@
     SEM_KEYS.forEach((k) => {
       const src = obj.semesters[k];
       if (!src) return;
-      rm.semesters[k].abroad = !!src.abroad && k !== "prior" && !isSummer(k) && !noAbroad(k);
+      rm.semesters[k].abroad = !!src.abroad && k !== "prior" && !isSummer(k);
       (Array.isArray(src.courses) ? src.courses : []).forEach((raw) => {
         let id = ALIAS.get(norm(raw)) || idMap.get(String(raw)) || null;
         if (!id) {
@@ -139,19 +140,28 @@
       });
       if (isSummer(k)) rm.semesters[k].on = !!src.on || rm.semesters[k].courses.length > 0;
     });
+    rm.graduation = GRAD[obj.graduation] ? obj.graduation : "on-time";
+    // A file with courses after its graduation semester (edited by hand) keeps them: plan on time.
+    if (SEM_KEYS.some((k, i) => i > lastIdx(rm) && rm.semesters[k].courses.length)) rm.graduation = "on-time";
+    SEM_KEYS.forEach((k, i) => {
+      const s = rm.semesters[k];
+      if (i > lastIdx(rm) && isSummer(k)) s.on = false;
+      if (i > lastIdx(rm) || noAbroad(rm, k)) s.abroad = false;
+    });
     return rm;
   }
 
   function exportObject(rm) {
     const semesters = {};
     SEM_KEYS.forEach((k) => {
+      if (!inPlan(rm, k)) return; // after graduation
       if (isSummer(k) && !rm.semesters[k].on) return; // optional summer terms only when used
       semesters[k] = { label: semLabel(k), term: termLabel(rm, k), abroad: rm.semesters[k].abroad, courses: rm.semesters[k].courses.slice() };
       if (isSummer(k)) { semesters[k].on = true; delete semesters[k].abroad; }
     });
     return {
       format: FORMAT, version: 1, exported: new Date().toISOString(),
-      name: rm.name, classYear: rm.classYear, seniorProject: rm.seniorProject,
+      name: rm.name, classYear: rm.classYear, graduation: gradOf(rm), seniorProject: rm.seniorProject,
       semesters, customCourses: rm.customCourses, notes: rm.notes,
     };
   }
@@ -169,12 +179,22 @@
   const hue = (cat) => "hue-" + (D.CATEGORIES[cat] || D.CATEGORIES.domain).hue;
   const semLabel = (k) => SEMS.find((s) => s.key === k).label;
   const isSummer = (k) => !!(SEMS.find((s) => s.key === k) || {}).summer;
-  const noAbroad = (k) => !!(SEMS.find((s) => s.key === k) || {}).noAbroad;
-  const abroadApproval = (k) => !!(SEMS.find((s) => s.key === k) || {}).abroadApproval;
+  // ---------- Graduation timing ----------
+  const GRAD = D.GRADUATION;
+  const gradOf = (rm) => (GRAD[rm.graduation] ? rm.graduation : "on-time");
+  const lastIdx = (rm) => SEM_KEYS.indexOf(GRAD[gradOf(rm)].last);
+  const inPlan = (rm, k) => SEM_KEYS.indexOf(k) <= lastIdx(rm);
+  const gradDate = (rm, g = gradOf(rm)) => `${GRAD[g].month} ${rm.classYear + GRAD[g].yearOffset}`;
+  // Fall/spring semesters from declaring through graduation, in order.
+  const regularKeys = (rm) => SEM_KEYS.filter((k, i) => i > 0 && i <= lastIdx(rm) && !isSummer(k));
+  // Study abroad policy: never in the final semester; the one before needs advance approval.
+  const noAbroad = (rm, k) => k === SEM_KEYS[lastIdx(rm)];
+  const abroadApproval = (rm, k) => { const r = regularKeys(rm); return r.length > 1 && k === r[r.length - 2]; };
   const ABROAD_POLICY = "https://educationabroad.davidson.edu/index.cfm?FuseAction=Abroad.ViewLink&Parent_ID=0&Link_ID=86BC469D-26B9-58D3-F5A7E43066CEC1BA";
   const isTransfer = (c) => !!c && !!c.custom && c.cat === "transfer";
   // Can this course go in this term? Summer terms must be switched on and take transfer credit only.
   function canPlace(rm, id, k) {
+    if (!inPlan(rm, k)) return false; // after graduation
     if (!isSummer(k)) return true;
     return !!rm.semesters[k].on && isTransfer(getCourse(id, rm));
   }
@@ -192,8 +212,28 @@
     for (let i = 0; i < SEM_KEYS.length; i++) if (rm.semesters[SEM_KEYS[i]].courses.includes(id)) return i;
     return -1;
   }
-  function projectCards(rm) {
-    return (D.SENIOR_PROJECTS[rm.seniorProject] || D.SENIOR_PROJECTS.none).cards;
+  // Senior project cards, each placed in a semester that fits the graduation timing.
+  function projectCards(rm, key = rm.seniorProject) {
+    const regs = regularKeys(rm);
+    const pick = (when) => when === "last" ? regs[regs.length - 1]
+      : when === "secondLast" ? regs[regs.length - 2]
+      : [...regs].reverse().find((k) => SEMS.find((s) => s.key === k).term === when);
+    return (D.SENIOR_PROJECTS[key] || D.SENIOR_PROJECTS.none).cards
+      .map((c) => ({ ...c, sem: pick(c.when) })).filter((c) => c.sem);
+  }
+  // A thesis spans the last two semesters, which aren't always fall + spring when graduating early.
+  function projectLabel(rm, key = rm.seniorProject) {
+    const sp = D.SENIOR_PROJECTS[key] || D.SENIOR_PROJECTS.none;
+    if (key !== "thesis") return sp.label;
+    return `Thesis (${projectCards(rm, key).map((p) => SEMS.find((s) => s.key === p.sem).term.toLowerCase()).join(" + ")})`;
+  }
+  // CIS guidance on timing: warnings, not rules.
+  function projectAdvice(rm, key = rm.seniorProject) {
+    const g = gradOf(rm);
+    if (key === "capstone-spring" && g === "on-time") return "CIS strongly recommends completing the capstone in the fall of senior year.";
+    if (key === "capstone-fall" && g === "early-2") return "A capstone in junior fall is unusual. Students graduating a year early have done it in junior spring. Check with CIS.";
+    if (key === "thesis" && g !== "on-time") return "Students graduating early generally do a one-semester capstone, not a two-semester thesis. Check with CIS and your advisers.";
+    return null;
   }
   const loadOf = (rm, k) => rm.semesters[k].courses.length + projectCards(rm).filter((p) => p.sem === k).length;
 
@@ -323,7 +363,7 @@
           addIssue("warn", `<b>${esc(codeOf(c))}</b> is a Davidson course in a study-abroad semester. Use a transfer course card instead.`, id);
         }
       });
-      if (sem.abroad && abroadApproval(k)) {
+      if (sem.abroad && abroadApproval(rm, k)) {
         addIssue("warn", `Studying abroad in <b>${esc(semLabel(k))}</b> needs advance approval and is allowed only in specific circumstances. Talk with Education Abroad and your advisers first. <a href="${ABROAD_POLICY}" target="_blank" rel="noopener">Policy</a>`, null, "abroad-approval-" + k);
       }
       if (k !== "prior" && !isSummer(k) && loadOf(rm, k) > LOAD) {
@@ -335,7 +375,8 @@
     projectCards(rm).forEach((p) => {
       if (rm.semesters[p.sem].abroad) addIssue("err", `${esc(p.code)} ${esc(p.title)} meets weekly on campus, but ${semLabel(p.sem)} is marked as study abroad.`, null, "proj-" + p.sem);
     });
-    if (rm.seniorProject === "capstone-spring") addIssue("warn", "CIS strongly recommends completing the capstone in the <b>fall</b> of senior year.", null);
+    const advice = projectAdvice(rm);
+    if (advice) addIssue("warn", esc(advice), null);
 
     let majorCount = 0;
     SEM_KEYS.forEach((k) => rm.semesters[k].courses.forEach((id) => { const c = getCourse(id, rm); if (c && !c.prereqOnly) majorCount++; }));
@@ -396,12 +437,16 @@
     });
 
     const sp = rm.seniorProject;
+    const early = gradOf(rm) !== "on-time";
+    const advice = projectAdvice(rm, sp);
+    const where = projectCards(rm, sp).map((p) => `${p.code} in ${semLabel(p.sem)}`).join(", ");
     sections.push({
       title: "Senior capstone or thesis", sub: "Required of all CIS majors.",
       items: [
-        sp === "none" ? { status: "err", label: "Choose a capstone or thesis", detail: "Capstone: one semester (fall strongly recommended). Thesis: fall + spring." }
-        : sp === "capstone-spring" ? { status: "warn", label: "Capstone in spring", detail: "CIS 495, senior spring. Allowed, but fall is strongly recommended." }
-        : { status: "done", label: D.SENIOR_PROJECTS[sp].label, detail: sp === "thesis" ? "CIS 495 + CIS 496, senior year." : "CIS 495, senior fall." },
+        sp === "none" ? { status: "err", label: "Choose a capstone or thesis", detail: early
+            ? "Capstone: one semester, usually your final semester. Students graduating early generally don't do a thesis."
+            : "Capstone: one semester (fall strongly recommended). Thesis: fall + spring." }
+        : { status: advice ? "warn" : "done", label: projectLabel(rm, sp), detail: `${where}.${advice ? " " + advice : ""}` },
       ],
     });
 
@@ -460,8 +505,16 @@
     const years = new Set([base - 1, base, base + 1, base + 2, base + 3, rm.classYear]);
     cy.innerHTML = [...years].sort().map((y) => `<option${y === rm.classYear ? " selected" : ""}>${y}</option>`).join("");
 
-    $("#seniorProject").innerHTML = Object.entries(D.SENIOR_PROJECTS).map(([k, v]) =>
-      `<button type="button" role="radio" data-sp="${k}" aria-checked="${rm.seniorProject === k}">${esc(v.label)}${k === "capstone-spring" ? '<span class="warn-dot" title="Fall is strongly recommended">•</span>' : ""}</button>`).join("");
+    const gsel = $("#graduation");
+    gsel.innerHTML = Object.entries(GRAD).map(([k, v]) =>
+      `<option value="${k}"${gradOf(rm) === k ? " selected" : ""} title="Graduate ${esc(gradDate(rm, k))}">${esc(v.label)}</option>`).join("");
+    gsel.title = `Graduating ${gradDate(rm)}`;
+
+    $("#seniorProject").innerHTML = Object.keys(D.SENIOR_PROJECTS).map((k) => {
+      const advice = projectAdvice(rm, k);
+      const where = projectCards(rm, k).map((p) => semLabel(p.sem)).join(" + ");
+      return `<button type="button" role="radio" data-sp="${k}" aria-checked="${rm.seniorProject === k}"${where ? ` title="${esc(where)}"` : ""}>${k === "thesis" ? esc(projectLabel(rm, k)).replace(/^Thesis /, 'Thesis<span class="sp-long"> ') + "</span>" : esc(projectLabel(rm, k))}${advice ? `<span class="warn-dot" title="${esc(advice)}">•</span>` : ""}</button>`;
+    }).join("");
 
     const a = analysis;
     $("#stats").innerHTML = `
@@ -524,7 +577,7 @@
     const board = $("#board");
     $$(".column", board).forEach((el) => el.remove());
     const frag = document.createDocumentFragment();
-    const shown = SEMS.filter((s) => !s.summer || rm.semesters[s.key].on);
+    const shown = SEMS.filter((s) => inPlan(rm, s.key) && (!s.summer || rm.semesters[s.key].on));
     // Summer columns are narrower; the CSS uses these counts for the board's minimum width.
     board.style.gridTemplateColumns = shown.map((s) => s.summer ? "minmax(var(--sum-min), .72fr)" : "minmax(var(--col-min), 1fr)").join(" ");
     board.style.setProperty("--n-reg", shown.filter((s) => !s.summer).length);
@@ -549,7 +602,8 @@
         frag.appendChild(col);
         return;
       }
-      const summerAfter = SEMS.find((x) => x.summer && x.after === s.key && !rm.semesters[x.key].on);
+      const summerAfter = SEMS.find((x) => x.summer && x.after === s.key && !rm.semesters[x.key].on && inPlan(rm, x.key));
+      const final = noAbroad(rm, s.key), approval = abroadApproval(rm, s.key);
       col.className = "column" + (s.prior ? " prior" : "") + (sem.abroad ? " abroad" : "");
       col.dataset.sem = s.key;
       const load = loadOf(rm, s.key);
@@ -559,10 +613,11 @@
         <div class="col-head">
           <div class="col-title"><h3>${esc(s.label)}</h3>${s.prior ? "" : `<span class="load${heavy ? " heavy" : ""}" title="${load} major course${load === 1 ? "" : "s"} this semester${heavy ? ` (more than the usual ${LOAD}-course load)` : ""}">${load}</span>`}</div>
           <div class="col-sub"><span>${esc(termLabel(rm, s.key))}</span>
-            ${s.prior || s.noAbroad ? "" : `<button class="abroad-toggle" data-abroad="${s.key}" aria-pressed="${sem.abroad}" title="${sem.abroad ? "Studying abroad this semester. Click to undo." : abroadApproval(s.key) ? "Mark as study abroad (needs advance approval; only in specific circumstances)" : "Mark this semester as study abroad"}">✈ Abroad</button>`}
+            ${final ? `<span class="grad-tag" title="Your final semester: graduating ${esc(gradDate(rm))}. No study abroad in the final semester.">Graduate</span>` : ""}
+            ${s.prior || final ? "" : `<button class="abroad-toggle" data-abroad="${s.key}" aria-pressed="${sem.abroad}" title="${sem.abroad ? "Studying abroad this semester. Click to undo." : approval ? "Mark as study abroad (needs advance approval; only in specific circumstances)" : "Mark this semester as study abroad"}">✈ Abroad</button>`}
           </div>
         </div>
-        ${sem.abroad ? `<div class="col-note abroad-note" style="padding-top:8px">${abroadApproval(s.key) ? `<b class="approval">⚠ Needs advance approval.</b> ` : ""}Study abroad: Davidson courses aren't available. Add pre-approved transfer courses with <b>+ Custom</b>.</div>` : ""}
+        ${sem.abroad ? `<div class="col-note abroad-note" style="padding-top:8px">${approval ? `<b class="approval">⚠ Needs advance approval.</b> ` : ""}Study abroad: Davidson courses aren't available. Add pre-approved transfer courses with <b>+ Custom</b>.</div>` : ""}
         <div class="col-body">
           ${projects.map((p) => `<div class="card project ${hue("project")}" data-project="${esc(p.sem)}" title="Set by the senior project choice above"><div class="row1"><span class="code">${esc(p.code)}</span><svg class="lock" viewBox="0 0 24 24" width="13" height="13" role="img" aria-label="Locked: set by your senior project choice"><rect x="5" y="10.5" width="14" height="10" rx="2" fill="currentColor"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></div><div class="title">${esc(p.title)}</div></div>`).join("")}
           ${sem.courses.map((id) => cardHtml(id, rm)).join("")}
@@ -710,7 +765,8 @@
     const unlocks = UNLOCKS.get(c.id) || [];
     const catNames = catsOf(c).map((x) => D.CATEGORIES[x]?.label).filter(Boolean);
 
-    const semOptions = SEMS.map((s, i) => `<option value="${s.key}"${i === idx ? " selected" : ""}>${esc(s.label)} · ${esc(termLabel(rm, s.key))}</option>`).join("");
+    const semOptions = SEMS.filter((s) => inPlan(rm, s.key) && (!s.summer || rm.semesters[s.key].on))
+      .map((s) => `<option value="${s.key}"${s.key === SEM_KEYS[idx] ? " selected" : ""}>${esc(s.label)} · ${esc(termLabel(rm, s.key))}</option>`).join("");
     body.innerHTML = `
       <div class="det-head ${hue(c.cat)}">
         <div class="code">${esc(codeOf(c))}</div>
@@ -749,7 +805,8 @@
   function placeCourse(id, semKey, index) {
     const rm = active();
     if (!canPlace(rm, id, semKey)) {
-      toast(`Summer terms take transfer credit only. Add it with + Custom and choose “Transfer / abroad.”`, true);
+      toast(!inPlan(rm, semKey) ? `That semester is after your graduation (${gradDate(rm)}).`
+        : `Summer terms take transfer credit only. Add it with + Custom and choose “Transfer / abroad.”`, true);
       render();
       return false;
     }
@@ -836,7 +893,7 @@
       select(id, false);
       return;
     }
-    const best = bestSemester(id, 1, SEM_KEYS.length - 1);
+    const best = bestSemester(id, 1, lastIdx(rm));
     if (best.idx == null) { toast("Every semester is marked abroad. Turn one off first.", true); return; }
     placeCourse(id, SEM_KEYS[best.idx]);
     toast(best.ok ? `${codeOf(c)} → ${semLabel(SEM_KEYS[best.idx])}` : `${codeOf(c)} → ${semLabel(SEM_KEYS[best.idx])}. Its prerequisites aren't in your plan yet. See Course details.`);
@@ -855,6 +912,39 @@
     if (best.idx == null) { toast(`No on-campus semester before that one. Move the later course instead.`, true); return; }
     placeCourse(id, SEM_KEYS[best.idx]);
     toast(`${codeOf(c)} → ${semLabel(SEM_KEYS[best.idx])}${best.ok ? "" : " (its own prerequisites still need attention)"}`);
+  }
+
+  // Graduating earlier drops the later semesters; their courses go back to the course list.
+  function setGraduation(g) {
+    const rm = active();
+    if (!GRAD[g] || gradOf(rm) === g) return;
+    const before = JSON.parse(JSON.stringify(rm));
+    rm.graduation = g;
+    const last = lastIdx(rm);
+    let moved = 0;
+    SEM_KEYS.forEach((k, i) => {
+      if (i <= last) return;
+      const s = rm.semesters[k];
+      moved += s.courses.length;
+      s.courses = []; s.abroad = false;
+      if (isSummer(k)) s.on = false;
+    });
+    const finalSem = rm.semesters[SEM_KEYS[last]];
+    const wasAbroad = finalSem.abroad;
+    finalSem.abroad = false;
+    if (selectedId && placementOf(selectedId, rm) < 0) selectedId = null;
+    commit();
+    const notes = [];
+    if (moved) notes.push(`${moved} course${moved === 1 ? "" : "s"} from later semesters went back to the course list.`);
+    if (wasAbroad) notes.push(`${semLabel(SEM_KEYS[last])} is your final semester now, so it's no longer marked abroad.`);
+    const msg = `Graduating ${gradDate(rm)}.${notes.length ? " " + notes.join(" ") : ""}`;
+    if (!notes.length) { toast(msg); return; }
+    toast(msg, false, { label: "Undo", run: () => {
+      const i = store.roadmaps.findIndex((r) => r.id === before.id);
+      if (i < 0) return;
+      store.roadmaps[i] = before;
+      save(); render();
+    } });
   }
 
   function removeCourse(id) {
@@ -1102,7 +1192,7 @@
     openDialog(`<div class="dlg"><h2>How to use CatWalk</h2><p class="dlg-sub">A quick tour of wargaming your Data Science major.</p>
       ${video}
       <ol class="help-steps">
-        <li>Choose your <b>class year</b> and a <b>senior project</b> (capstone or thesis) in the bar above the board.</li>
+        <li>Choose your <b>class year</b>, when you plan to <b>graduate</b> (on time or a semester or two early) and a <b>senior project</b> (capstone or thesis) in the bar above the board.</li>
         <li>Put courses you've finished or are taking now in <b>Before declaring</b>.</li>
         <li>Drag courses from the <b>Courses</b> panel onto a semester, or press <b>+</b> to place one in the earliest semester that works.</li>
         <li>Lines show prerequisites; red marks a missing one. Click a card to highlight its chain and see details.</li>
@@ -1224,7 +1314,7 @@
     const c = existing || { code: "", title: "", cat: presetSem || Object.values(rm.semesters).some((s) => s.abroad) ? "transfer" : "domain", prereq: [], note: "" };
     const catOpts = Object.entries(D.CATEGORIES).filter(([k]) => k !== "project")
       .map(([k, v]) => `<option value="${k}"${k === c.cat ? " selected" : ""}>${esc(v.label)}</option>`).join("");
-    const semOpts = `<option value="">Earliest semester that works</option>` + SEMS.filter((s) => !s.summer || rm.semesters[s.key].on)
+    const semOpts = `<option value="">Earliest semester that works</option>` + SEMS.filter((s) => inPlan(rm, s.key) && (!s.summer || rm.semesters[s.key].on))
       .map((s) => `<option value="${s.key}"${s.key === presetSem ? " selected" : ""}>${esc(s.label)} · ${esc(termLabel(rm, s.key))}${rm.semesters[s.key].abroad ? " (abroad)" : s.summer ? " (transfer only)" : ""}</option>`).join("");
     openDialog(`<form class="dlg" id="cf"><h2>${existing ? "Edit" : "Add a"} custom course</h2>
       <p class="dlg-sub">For domain courses, transfer or study-abroad credit, or anything not in the planner's list.</p>
@@ -1299,12 +1389,15 @@
       <div class="dlg-actions"><button class="btn" data-close>Close</button></div></div>`, true);
     const baseSel = $("#cmpBase"), otherSel = $("#cmpOther");
 
-    const semRows = (list) => SEMS.filter((s) => !s.summer || list.some((r) => r.semesters[s.key].on));
+    const semRows = (list) => SEMS.filter((s) => list.some((r) => inPlan(r, s.key) && (!s.summer || r.semesters[s.key].on)));
+    const offCell = (r, k) => !inPlan(r, k) ? '<span class="cmp-none" title="After graduation">graduated</span>'
+      : isSummer(k) && !r.semesters[k].on ? '<span class="cmp-none">—</span>' : null;
     const semOf = (r, id) => SEM_KEYS.find((k) => r.semesters[k].courses.includes(id));
     const statRows = (results) => {
       const cell = (fn) => results.map((x) => `<td class="${x.r.id === store.activeId ? "current" : ""}">${fn(x)}</td>`).join("");
       return `<tr><th>Class of</th>${cell((x) => x.r.classYear)}</tr>
-        <tr><th>Senior project</th>${cell((x) => esc(D.SENIOR_PROJECTS[x.r.seniorProject].label))}</tr>
+        <tr><th>Graduating</th>${cell((x) => esc(gradDate(x.r)) + (gradOf(x.r) === "on-time" ? "" : ` <span class="cmp-early">${esc(GRAD[gradOf(x.r)].label)}</span>`))}</tr>
+        <tr><th>Senior project</th>${cell((x) => esc(projectLabel(x.r)))}</tr>
         <tr><th>Courses toward major</th>${cell((x) => `<b>${x.a.majorCount}</b> / ${D.RULES.minCourses}`)}</tr>
         <tr><th>Problems</th>${cell((x) => `<span class="${x.a.errCount ? "num-err" : "num-ok"}">${x.a.errCount}</span>`)}</tr>
         <tr><th>Warnings</th>${cell((x) => `<span class="${x.a.warnCount ? "num-warn" : ""}">${x.a.warnCount}</span>`)}</tr>
@@ -1319,7 +1412,8 @@
       const results = [A, B].map((r) => ({ r, a: analyze(r) }));
       const counts = { base: 0, cmp: 0, moved: 0 };
       const codes = (r, k, o, side) => {
-        if (isSummer(k) && !r.semesters[k].on) return '<span class="cmp-none">—</span>';
+        const off = offCell(r, k);
+        if (off) return off;
         const list = r.semesters[k].courses.map((id) => {
           const ok = semOf(o, id);
           const code = esc(codeOf(getCourse(id, r)));
@@ -1342,7 +1436,8 @@
       const results = rms.map((r) => ({ r, a: analyze(r) }));
       const sets = rms.map((r) => new Set(SEM_KEYS.flatMap((k) => r.semesters[k].courses)));
       const codes = (r, i, k) => {
-        if (isSummer(k) && !r.semesters[k].on) return '<span class="cmp-none">—</span>';
+        const off = offCell(r, k);
+        if (off) return off;
         const list = r.semesters[k].courses.map((id) => {
           const unique = sets.every((s, j) => j === i || !s.has(id));
           return `<span class="${unique ? "unique" : ""}" title="${unique ? "Only in this roadmap" : ""}">${esc(codeOf(getCourse(id, r)))}</span>`;
@@ -1569,6 +1664,7 @@
     $("#btnTheme").addEventListener("click", toggleTheme);
 
     $("#classYear").addEventListener("change", (e) => { active().classYear = Number(e.target.value); commit(); });
+    $("#graduation").addEventListener("change", (e) => setGraduation(e.target.value));
     $("#seniorProject").addEventListener("click", (e) => {
       const b = e.target.closest("[data-sp]");
       if (b) { active().seniorProject = b.dataset.sp; commit(); }
@@ -1602,10 +1698,10 @@
       if ((el = t.closest("[data-addpre]"))) { addPrereqBefore(el.dataset.addpre, Number(el.dataset.before)); return; }
       if ((el = t.closest("[data-abroad]"))) {
         const rm = active(); const k = el.dataset.abroad;
-        if (noAbroad(k)) return;
+        if (noAbroad(rm, k) || !inPlan(rm, k)) return;
         rm.semesters[k].abroad = !rm.semesters[k].abroad;
         commit();
-        if (rm.semesters[k].abroad) toast(abroadApproval(k)
+        if (rm.semesters[k].abroad) toast(abroadApproval(rm, k)
           ? `${semLabel(k)} marked as study abroad. This needs advance approval and is allowed only in specific circumstances.`
           : `${semLabel(k)} marked as study abroad. Add transfer courses with + Custom.`);
         return;

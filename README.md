@@ -23,8 +23,9 @@ The same information appears in the app's **About** dialog.
 - One column per semester, from "Before declaring" through Senior Spring, with course cards color-coded by area (statistics, computing, data engineering, machine learning, visualization, ethics, math, domain, transfer).
 - Drag and drop from the course catalog, or press **+** to place a course in the earliest semester where its prerequisites are met. CatWalk leaves room for any missing prerequisite chain.
 - **Prerequisite lines** connect each course to the earlier course that satisfies it; dashed lines mean "recommended." Selecting a card highlights its whole chain in front of the other cards.
-- **Senior project:** fall capstone, spring capstone (allowed, with a warning), or two-semester thesis. The locked CIS 495/496 cards are placed automatically.
-- **Study abroad:** mark Sophomore Spring, Junior Fall or Junior Spring as abroad and add pre-approved transfer courses. Following [Davidson policy](https://educationabroad.davidson.edu/index.cfm?FuseAction=Abroad.ViewLink&Parent_ID=0&Link_ID=86BC469D-26B9-58D3-F5A7E43066CEC1BA), Senior Fall can be marked abroad only with a warning that it needs advance approval, and Senior Spring can't be marked abroad at all.
+- **Graduating early:** each roadmap can graduate on time, one semester early (December of senior year) or two semesters early (May of junior year). Later semesters leave the board, and their courses go back to the course list (with Undo).
+- **Senior project:** fall capstone, spring capstone, or two-semester thesis. The locked CIS 495/496 cards are placed automatically, in semesters that fit the graduation timing. Following CIS guidance, warnings flag a spring capstone for on-time graduates (fall is strongly recommended), a thesis for early graduates (generally a one-semester capstone instead), and a junior-fall capstone for students graduating a year early.
+- **Study abroad:** mark a semester as abroad and add pre-approved transfer courses. Following [Davidson policy](https://educationabroad.davidson.edu/index.cfm?FuseAction=Abroad.ViewLink&Parent_ID=0&Link_ID=86BC469D-26B9-58D3-F5A7E43066CEC1BA), the final semester can't be marked abroad at all, and the semester before it can be marked abroad only with a warning that it needs advance approval. On time, those are Senior Spring and Senior Fall; they move earlier for students graduating early.
 - **Optional summer terms** (rising junior and rising senior summers) that accept transfer credit only.
 - **Custom courses** for domain courses, transfer credit or anything not in the catalog.
 
@@ -73,8 +74,9 @@ Everything about the major lives here, so updating courses or rules rarely means
 | `CATEGORIES` | Subject areas: labels, filter-chip names and colors |
 | `GROUPS` | Named sets of equivalent courses (e.g., `PROG`, `STATS`, `CALC`) used in prerequisites |
 | `COURSES` | Every course: title, category, prerequisites, catalog wording and flags |
-| `SEMESTERS` | The board's columns, including the optional summer terms and study-abroad rules |
-| `SENIOR_PROJECTS` | Capstone / thesis options and the CIS cards each one places |
+| `SEMESTERS` | The board's columns, including the optional summer terms |
+| `GRADUATION` | On-time and early graduation options: each one's final semester and graduation date |
+| `SENIOR_PROJECTS` | Capstone / thesis options and the CIS cards each one places (by `when`, relative to graduation) |
 | `RULES` | Checklist rules: major prerequisites, minimum course count, core requirements, breadth |
 | `TEMPLATES` | Sample roadmaps |
 | `opinionNote`, `contact`, `repo`, `helpVideo`, `easterEgg` | Text, links, videos and audio used in the app |
@@ -155,8 +157,12 @@ Prerequisites follow the catalog text. Where the catalog still cites the retired
 ### Semesters (`SEMESTERS`)
 
 - `summer: true` marks an optional transfer-only term; `after` names the spring column that shows its **Add summer term** button.
-- `noAbroad: true` removes the Abroad option (Senior Spring).
-- `abroadApproval: true` allows Abroad with an advance-approval warning (Senior Fall).
+
+### Graduation (`GRADUATION`)
+
+- `last` is the final semester; later semesters leave the board. The study-abroad rules follow it: no Abroad option in the final semester, and an advance-approval warning for the semester before.
+- `month` and `yearOffset` (from the class year) give the graduation date shown in the settings bar.
+- In `SENIOR_PROJECTS`, each card's `when` picks its semester: `"Fall"` or `"Spring"` is the last fall or spring semester before graduating, and `"last"` / `"secondLast"` are the final two semesters.
 
 ### Other settings
 
@@ -186,6 +192,7 @@ format: davidson-ds-major-roadmap
 version: 1
 name: My roadmap
 classYear: 2029
+graduation: on-time           # on-time | early-1 | early-2 (later semesters are left out)
 seniorProject: capstone-fall   # capstone-fall | capstone-spring | thesis | none
 semesters:
   prior:       { abroad: false, courses: [CSC 121, MAT 105] }

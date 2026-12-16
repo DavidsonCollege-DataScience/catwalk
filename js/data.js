@@ -273,20 +273,32 @@ window.DS_DATA = (function () {
     { key: "jr-fall",     label: "Junior Fall",      term: "Fall",   yearOffset: -2 },
     { key: "jr-spring",   label: "Junior Spring",    term: "Spring", yearOffset: -1 },
     { key: "summer2",     label: "Rising Senior Summer", short: "Summer", term: "Summer", yearOffset: -1, summer: true, after: "jr-spring" },
-    // Study abroad policy: none in the final semester (noAbroad); senior fall only with
-    // advance approval in specific circumstances (abroadApproval: allowed, with a warning).
-    // https://educationabroad.davidson.edu/index.cfm?FuseAction=Abroad.ViewLink&Parent_ID=0&Link_ID=86BC469D-26B9-58D3-F5A7E43066CEC1BA
-    { key: "sr-fall",     label: "Senior Fall",      term: "Fall",   yearOffset: -1, abroadApproval: true },
-    { key: "sr-spring",   label: "Senior Spring",    term: "Spring", yearOffset: 0, noAbroad: true },
+    { key: "sr-fall",     label: "Senior Fall",      term: "Fall",   yearOffset: -1 },
+    { key: "sr-spring",   label: "Senior Spring",    term: "Spring", yearOffset: 0 },
   ];
 
+  // ---- Graduation timing ----
+  // `last` is the final semester; later semesters leave the board. Study abroad policy follows
+  // the final semester: none in it, and the semester before needs advance approval (allowed,
+  // with a warning). On time, those are Senior Spring and Senior Fall.
+  // https://educationabroad.davidson.edu/index.cfm?FuseAction=Abroad.ViewLink&Parent_ID=0&Link_ID=86BC469D-26B9-58D3-F5A7E43066CEC1BA
+  const GRADUATION = {
+    "on-time": { label: "On time", last: "sr-spring", month: "May", yearOffset: 0 },
+    "early-1": { label: "1 semester early", last: "sr-fall", month: "Dec.", yearOffset: -1 },
+    "early-2": { label: "2 semesters early", last: "jr-spring", month: "May", yearOffset: -1 },
+  };
+
   // ---- Senior project options (CIS) ----
+  // `when` picks each card's semester from the student's graduation timing: "Fall" or "Spring"
+  // is the last fall or spring semester before graduating; "last" and "secondLast" are the
+  // final two semesters. CIS (Dec. 2026): early graduates usually do a one-semester capstone,
+  // most often in their final semester; junior spring has happened. Rarely a thesis.
   const SENIOR_PROJECTS = {
-    "capstone-fall":   { label: "Capstone (fall)", short: "Capstone", cards: [{ sem: "sr-fall", code: "CIS 495", title: "Capstone" }] },
-    "capstone-spring": { label: "Capstone (spring)", short: "Capstone", cards: [{ sem: "sr-spring", code: "CIS 495", title: "Capstone" }] },
+    "capstone-fall":   { label: "Capstone (fall)", short: "Capstone", cards: [{ when: "Fall", code: "CIS 495", title: "Capstone" }] },
+    "capstone-spring": { label: "Capstone (spring)", short: "Capstone", cards: [{ when: "Spring", code: "CIS 495", title: "Capstone" }] },
     "thesis":          { label: "Thesis (fall + spring)", short: "Thesis", cards: [
-      { sem: "sr-fall", code: "CIS 495", title: "Thesis I" },
-      { sem: "sr-spring", code: "CIS 496", title: "Thesis II" },
+      { when: "secondLast", code: "CIS 495", title: "Thesis I" },
+      { when: "last", code: "CIS 496", title: "Thesis II" },
     ] },
     "none":            { label: "Not decided", short: "None", cards: [] },
   };
@@ -354,7 +366,7 @@ window.DS_DATA = (function () {
     },
   ];
 
-  return { CATEGORIES, GROUPS, COURSES, SEMESTERS, SENIOR_PROJECTS, RULES, TEMPLATES,
+  return { CATEGORIES, GROUPS, COURSES, SEMESTERS, GRADUATION, SENIOR_PROJECTS, RULES, TEMPLATES,
     catalogNote: "Prerequisites from the Davidson College 2026–27 Catalog.",
     // Easter egg: type the word (outside a text box) or triple-click the logo. Plays Apple's free
     // 30-second preview of Right Said Fred's "I'm Too Sexy" (no ads, no account). `track` is the
