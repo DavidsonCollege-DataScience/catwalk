@@ -390,6 +390,9 @@ window.DS_DATA = (function () {
         alt: "The runway walk-off from Zoolander",
       },
     },
+    // Show "Prereq" labels on major-prerequisite courses (catalog tag and filter, board badge,
+    // Course details). Off: the courses still don't count toward the major either way.
+    prereqLabels: false,
     // Public source code (top-bar GitHub button and About page).
     repo: "https://github.com/DavidsonCollege-DataScience/catwalk",
     // Shown on the About page.

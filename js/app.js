@@ -7,6 +7,7 @@
   const THEME_KEY = "dsplanner.theme";
   const FORMAT = "davidson-ds-major-roadmap";
   const SEMS = D.SEMESTERS;
+  const PREREQ_LABELS = D.prereqLabels === true;
   const SEM_KEYS = SEMS.map((s) => s.key);
   const LOAD = D.RULES.typicalLoad;
 
@@ -541,7 +542,7 @@
   function renderCatalog(rm) {
     const chips = $("#catFilters");
     if (!chips.childElementCount) {
-      chips.innerHTML = `<button class="chip active" data-cat="">All</button><button class="chip hue-indigo" data-cat="core" title="Core requirements of the major">Core</button><button class="chip hue-slate" data-cat="prereq" title="Major prerequisites and preparatory courses (not counted toward the major)">Prereq</button>` + Object.entries(D.CATEGORIES)
+      chips.innerHTML = `<button class="chip active" data-cat="">All</button><button class="chip hue-indigo" data-cat="core" title="Core requirements of the major">Core</button>${PREREQ_LABELS ? `<button class="chip hue-slate" data-cat="prereq" title="Major prerequisites and preparatory courses (not counted toward the major)">Prereq</button>` : ""}` + Object.entries(D.CATEGORIES)
         .filter(([k]) => k !== "project")
         .map(([k, v]) => `<button class="chip ${hue(k)}" data-cat="${k}" title="${esc(v.label)}">${esc(v.short || v.label)}</button>`).join("");
     }
@@ -577,7 +578,7 @@
       : meaningfulText(c.prereqText) ? "Restrictions: see details" : "No prerequisites";
     const aka = c.aliases && c.aliases.length ? ` <span style="font-weight:500;color:var(--text-3)">/ ${esc(c.aliases.join(" / "))}</span>` : "";
     return `<li class="cat-item ${hue(c.cat)}${placed ? " placed" : ""}" draggable="true" data-id="${esc(c.id)}" tabindex="0" title="${esc(`${codeOf(c)}: ${c.title}\n${pre}\n${placed ? "Already in your plan. Drag to move it." : parked ? "In your parking lot. Press + to schedule it." : "Drag onto a semester"}`)}">
-      <span class="code"><span class="cc">${esc(codeOf(c))}${aka}</span>${c.core ? ` <span class="tag-core hue-indigo">Core</span>` : ""}${c.prereqOnly ? ` <span class="tag-core hue-slate" title="Major prerequisite: doesn't count toward the 10-course minimum">Prereq</span>` : ""}</span>
+      <span class="code"><span class="cc">${esc(codeOf(c))}${aka}</span>${c.core ? ` <span class="tag-core hue-indigo">Core</span>` : ""}${PREREQ_LABELS && c.prereqOnly ? ` <span class="tag-core hue-slate" title="Major prerequisite: doesn't count toward the 10-course minimum">Prereq</span>` : ""}</span>
       <span class="title">${esc(c.title)}</span>
       <span class="pre">${esc(pre)}${notRecent(c) ? ` · <span class="stale" title="Not on the course schedule ${esc(SCHED.firstTerm)} – ${esc(SCHED.lastTerm)}">not offered recently</span>` : ""}</span>
       <button class="add" data-add="${esc(c.id)}" title="${placed ? "Show in plan" : "Add to the earliest semester that works"}" aria-label="Add ${esc(codeOf(c))}">${placed ? "→" : "+"}</button>
@@ -670,7 +671,7 @@
     info.errors.slice(0, 2).forEach((e) => badges.push(`<span class="badge err">${esc(e)}</span>`));
     if (info.errors.length > 2) badges.push(`<span class="badge err">+${info.errors.length - 2} more</span>`);
     info.warnings.slice(0, 2).forEach((w) => badges.push(`<span class="badge warn">${esc(w)}</span>`));
-    if (c.prereqOnly) badges.push(`<span class="badge core hue-slate" title="Doesn't count toward the 10-course minimum">Major prereq</span>`);
+    if (PREREQ_LABELS && c.prereqOnly) badges.push(`<span class="badge core hue-slate" title="Doesn't count toward the 10-course minimum">Major prereq</span>`);
     if (c.core) badges.push(`<span class="badge core hue-indigo">Core requirement</span>`);
     return `<div class="card ${hue(c.cat)}${info.errors.length ? " has-err" : ""}" draggable="true" tabindex="0" data-id="${esc(id)}" aria-label="${esc(codeOf(c) + " " + c.title)}">
       <div class="row1"><span class="code">${esc(codeOf(c))}</span><button class="x" data-remove="${esc(id)}" title="Remove from plan" aria-label="Remove ${esc(codeOf(c))}">×</button></div>
@@ -801,7 +802,7 @@
         <div class="code">${esc(codeOf(c))}</div>
         ${c.aliases && c.aliases.length ? `<div class="aka">Cross-listed as ${esc(c.aliases.join(", "))}</div>` : ""}
         <div class="title">${esc(c.title)}</div>
-        <div class="cat">${esc(catNames.join(" · "))}${c.prereqOnly ? " · Major prerequisite" : ""}${c.core ? " · Core requirement" : ""}</div>
+        <div class="cat">${esc(catNames.join(" · "))}${PREREQ_LABELS && c.prereqOnly ? " · Major prerequisite" : ""}${c.core ? " · Core requirement" : ""}</div>
       </div>
       ${c.desc ? `<div class="det-section"><p>${esc(c.desc)}</p></div>` : ""}
       ${c.terms ? `<div class="det-section"><p><b>Typically offered:</b> ${esc(c.terms)}</p></div>` : ""}

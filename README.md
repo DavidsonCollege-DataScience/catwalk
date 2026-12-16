@@ -81,7 +81,7 @@ Everything about the major lives here, so updating courses or rules rarely means
 | `SENIOR_PROJECTS` | Capstone / thesis options and the CIS cards each one places (by `when`, relative to graduation) |
 | `RULES` | Checklist rules: major prerequisites, minimum course count, core requirements, breadth |
 | `TEMPLATES` | Sample roadmaps |
-| `opinionNote`, `contact`, `repo`, `helpVideo`, `easterEgg` | Text, links, videos and audio used in the app |
+| `opinionNote`, `contact`, `repo`, `helpVideo`, `easterEgg`, `prereqLabels` | Text, links, videos and audio used in the app, and display options |
 
 ### Application (`js/app.js`)
 
@@ -170,6 +170,7 @@ Prerequisites follow the catalog text. Where the catalog still cites the retired
 
 - **Checklist rules** (`RULES`), **sample roadmaps** (`TEMPLATES`) and **senior-project options** (`SENIOR_PROJECTS`) are also in `data.js`.
 - **Easter egg:** `easterEgg` controls a hidden surprise: type its `word` outside a text box, or triple-click the logo. It plays Apple's free 30-second song preview (no ads, no account, and it works from `file://`). `preview` is the clip's link, `track` is the iTunes track ID and `search` the iTunes search terms, used to find a fresh link if that one stops working, `link` is the "Listen on Apple Music" attribution, `start` skips seconds into the clip, `volume` sets the starting volume (0 to 1; default 0.5), `fadeOut` is how many seconds the song fades out at the end of the clip (default 3; closing early always fades quickly), and `gif` picks the silent GIPHY clip shown while it plays (`id`, `page` for the credit link, `alt` text; `null` to leave it out). Set it to `null` to turn it off.
+- **Prereq labels:** `prereqLabels: true` shows "Prereq" tags, the Prereq catalog filter and "Major prereq" badges on major-prerequisite courses. It's off by default; those courses never count toward the 10 either way.
 - **Help video:** paste any YouTube link (`watch?v=`, `youtu.be/` or `shorts/`) into `helpVideo`. Until then, Help says the video is coming soon.
 
 ## Course schedule snapshot
