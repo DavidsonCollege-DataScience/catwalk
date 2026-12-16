@@ -514,9 +514,13 @@ body.resizing { cursor: row-resize; user-select: none; }
   animation: toast-in 220ms ease;
 }
 .egg-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px 8px 12px; font-size: 12.5px; font-weight: 600; font-style: italic; }
-.egg-video { aspect-ratio: 16 / 9; background: #000; }
-.egg-video.egg-link { display: grid; place-items: center; background: linear-gradient(135deg, #1f2937, #7a0a1c); }
-.egg-video iframe { width: 100%; height: 100%; border: 0; display: block; }
+.egg-body { padding: 12px; background: linear-gradient(135deg, #1f2937, #7a0a1c); color: #fff; }
+.egg-track { font-size: 13px; margin-bottom: 8px; }
+.egg-body audio { display: block; width: 100%; height: 40px; }
+.egg-body audio[hidden] { display: none; }
+.egg-msg { margin: 6px 0; font-size: 12.5px; }
+.egg-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 11.5px; opacity: .9; }
+.egg-foot a { color: #fff; font-weight: 600; }
 @keyframes little-turn { 0% { transform: perspective(600px) rotateY(0); } 60% { transform: perspective(600px) rotateY(380deg); } 100% { transform: perspective(600px) rotateY(360deg); } }
 .board.catwalk-turn .card { animation: little-turn 900ms cubic-bezier(.3, .7, .3, 1) both; animation-delay: var(--turn-delay, 0ms); }
 @media (prefers-reduced-motion: reduce) { .board.catwalk-turn .card { animation: none; } }

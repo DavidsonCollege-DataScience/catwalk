@@ -993,35 +993,68 @@
 
   // ---------- Easter egg ----------
   // "I'm a model, you know what I mean, and I do my little turn on the catwalk."
+  // Audio is Apple's free 30-second preview: no ads, no account, and it works from file:// too.
   let eggTimer = null;
   function closeEgg() {
     clearTimeout(eggTimer);
     const el = $("#egg");
-    if (el) el.remove();
+    if (!el) return;
+    const audio = el.querySelector("audio");
+    if (audio) { audio.pause(); audio.removeAttribute("src"); audio.load(); }
+    el.remove();
+  }
+  // Every card does its own little turn, one after another.
+  function cardsTurn() {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const board = $("#board");
+    $$("#board .card").forEach((c, i) => c.style.setProperty("--turn-delay", `${Math.min(i * 45, 900)}ms`));
+    board.classList.remove("catwalk-turn");
+    void board.offsetWidth; // restart the animation
+    board.classList.add("catwalk-turn");
+    setTimeout(() => board.classList.remove("catwalk-turn"), 2200);
+  }
+  // Uses iTunes "search", not "lookup": lookup doesn't send the CORS header browsers need.
+  async function lookUpPreview(egg) {
+    const q = new URLSearchParams({ term: egg.search || "", media: "music", entity: "song", limit: "50" });
+    const r = await fetch(`https://itunes.apple.com/search?${q}`);
+    const hit = (await r.json()).results.find((x) => x.trackId === Number(egg.track) && x.previewUrl);
+    if (!hit) throw new Error("no preview");
+    return hit.previewUrl;
   }
   function strikeAPose() {
     const egg = D.easterEgg;
-    if (!egg || !egg.video || $("#egg")) return;
+    if (!egg || !(egg.preview || egg.track) || $("#egg")) return;
     const el = document.createElement("div");
     el.id = "egg"; el.className = "egg"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "On the catwalk");
-    const vid = encodeURIComponent(egg.video);
     el.innerHTML = `<div class="egg-head"><span>…and I do my little turn on the catwalk</span><button type="button" class="icon-x" aria-label="Stop and close">×</button></div>
-      ${canEmbedYouTube
-        ? `<div class="egg-video"><iframe src="https://www.youtube-nocookie.com/embed/${vid}?start=${egg.start | 0}&end=${egg.end | 0}&autoplay=1&rel=0&playsinline=1" title="Right Said Fred: I'm Too Sexy" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`
-        : `<div class="egg-video egg-link"><a class="btn btn-primary" href="https://www.youtube.com/watch?v=${vid}&t=${egg.start | 0}s" target="_blank" rel="noopener">▶ Strike a pose on YouTube</a></div>`}`;
+      <div class="egg-body">
+        <div class="egg-track"><b>I'm Too Sexy</b> · Right Said Fred</div>
+        <audio controls preload="auto" aria-label="I'm Too Sexy, 30-second preview"></audio>
+        <p class="egg-msg" hidden>The preview couldn't load right now.</p>
+        <div class="egg-foot"><span>30-second preview</span>${egg.link ? `<a href="${esc(egg.link)}" target="_blank" rel="noopener">Listen on Apple Music ↗</a>` : ""}</div>
+      </div>`;
     el.querySelector("button").addEventListener("click", closeEgg);
     document.body.appendChild(el);
-    // Every card does its own little turn, one after another.
-    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const cards = $$("#board .card");
-      cards.forEach((c, i) => c.style.setProperty("--turn-delay", `${Math.min(i * 45, 900)}ms`));
-      $("#board").classList.remove("catwalk-turn");
-      void $("#board").offsetWidth; // restart the animation
-      $("#board").classList.add("catwalk-turn");
-      setTimeout(() => $("#board").classList.remove("catwalk-turn"), 2200);
-    }
-    if (canEmbedYouTube) eggTimer = setTimeout(closeEgg, (Math.max(5, (egg.end | 0) - (egg.start | 0)) + 4) * 1000);
-    else el.querySelector("a").addEventListener("click", () => setTimeout(closeEgg, 300));
+
+    const audio = el.querySelector("audio");
+    const frag = egg.start > 0 ? `#t=${Number(egg.start)}` : "";
+    let turned = false, lookedUp = false;
+    const turnOnce = () => { if (!turned) { turned = true; cardsTurn(); } };
+    const fail = () => { if (!el.isConnected) return; audio.hidden = true; el.querySelector(".egg-msg").hidden = false; turnOnce(); };
+    const play = (url) => {
+      audio.src = url + frag;
+      // Started by a key press or click, so browsers allow sound. If one still blocks it,
+      // the player's own controls are right there.
+      audio.play().catch((e) => { if (e.name === "NotAllowedError") turnOnce(); });
+    };
+    const fresh = () => {
+      lookedUp = true;
+      lookUpPreview(egg).then((url) => { if (el.isConnected) play(url); }, fail);
+    };
+    audio.addEventListener("playing", turnOnce);
+    audio.addEventListener("ended", () => { eggTimer = setTimeout(closeEgg, 1500); });
+    audio.addEventListener("error", () => { if (!el.isConnected || !audio.getAttribute("src")) return; if (egg.track && egg.search && !lookedUp) fresh(); else fail(); });
+    if (egg.preview) play(egg.preview); else if (egg.track && egg.search) fresh(); else fail();
   }
   function bindEasterEgg() {
     const egg = D.easterEgg;
@@ -1082,7 +1115,7 @@
       <h3>Where the course data comes from</h3>
       <p>Prerequisites follow the <a href="https://catalog.davidson.edu/preview_program.php?catoid=28&amp;poid=1794" target="_blank" rel="noopener">Davidson College 2026–27 Catalog</a>. Course titles and offering history come from ${sched}. Always confirm details in the catalog.</p>
       <h3>Your privacy</h3>
-      <p>There are no accounts and no tracking. Roadmaps are saved only in this browser, and nothing is sent to a server. Clearing your browser data deletes them, so use <b>Export</b> to keep a copy. The page loads one small library (for YAML files) from jsDelivr, and YouTube loads only when a video is shown.</p>
+      <p>There are no accounts and no tracking. Roadmaps are saved only in this browser, and nothing is sent to a server. Clearing your browser data deletes them, so use <b>Export</b> to keep a copy. The page loads one small library (for YAML files) from jsDelivr, YouTube loads only when a video is shown, and Apple Music is contacted only if you find the easter egg.</p>
       <p class="about-actions"><button type="button" class="btn btn-sm btn-danger-ghost" data-wipe-open>Delete all my CatWalk data…</button></p>
       <div class="dlg-actions"><button type="button" class="btn" data-help>How to use it</button><button type="button" class="btn btn-primary" data-close>Close</button></div></div>`);
     dialog.classList.add("help");

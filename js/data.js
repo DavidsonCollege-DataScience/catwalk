@@ -356,10 +356,19 @@ window.DS_DATA = (function () {
 
   return { CATEGORIES, GROUPS, COURSES, SEMESTERS, SENIOR_PROJECTS, RULES, TEMPLATES,
     catalogNote: "Prerequisites from the Davidson College 2026–27 Catalog.",
-    // Easter egg: type the word (outside a text box) or triple-click the logo. Plays the official
-    // video (Right Said Fred's channel) from `start` to `end` seconds. Adjust the times if the
-    // "little turn on the catwalk" line drifts; set to null to turn the egg off.
-    easterEgg: { word: "catwalk", video: "u49L-Nu0gGo", start: 54, end: 68 },
+    // Easter egg: type the word (outside a text box) or triple-click the logo. Plays Apple's free
+    // 30-second preview of Right Said Fred's "I'm Too Sexy" (no ads, no account). `track` is the
+    // iTunes track ID: if the `preview` link ever stops working, CatWalk searches iTunes for
+    // `search` and takes that track's fresh link. `start` skips that many seconds into the
+    // preview. Set to null to turn the egg off.
+    easterEgg: {
+      word: "catwalk",
+      track: 715829705,
+      search: "Right Said Fred I'm Too Sexy",
+      preview: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/a2/aa/3c/a2aa3c56-b1db-64f8-24fc-61b0cd33149b/mzaf_16162324708631397233.plus.aac.p.m4a",
+      link: "https://music.apple.com/us/album/im-too-sexy/715829294?i=715829705",
+      start: 0,
+    },
     // Public source code (top-bar GitHub button and About page).
     repo: "https://github.com/DavidsonCollege-DataScience/catwalk",
     // Shown on the About page.
