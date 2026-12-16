@@ -59,6 +59,7 @@ catwalk/
 ├── js/data.js               Course data and rules (window.DS_DATA), the file you edit most
 ├── js/schedule.js           Generated snapshot of the course schedule (window.DS_SCHEDULE)
 ├── js/app.js                Application logic (one IIFE)
+├── img/                     Favicons (SVG, 32px PNG, 180px Apple home-screen icon)
 ├── tools/update-schedule.mjs  Node script that regenerates js/schedule.js
 └── .nojekyll                Tells GitHub Pages to serve files as is
 ```
