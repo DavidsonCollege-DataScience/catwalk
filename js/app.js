@@ -1097,10 +1097,26 @@
   function closeEgg() {
     clearTimeout(eggTimer);
     const el = $("#egg");
-    if (!el) return;
+    if (!el || el.classList.contains("egg-out")) return;
+    el.classList.add("egg-out"); // CSS fades the pop-up away
     const audio = el.querySelector("audio");
-    if (audio) { audio.pause(); audio.removeAttribute("src"); audio.load(); }
-    el.remove();
+    const finish = () => { if (audio) { audio.pause(); audio.removeAttribute("src"); audio.load(); } el.remove(); };
+    if (audio && !audio.paused) fadeAudio(audio, 500, finish); else setTimeout(finish, 300);
+  }
+  // Ramp the volume to 0 over `ms`, then call done. (iPhones and iPads don't let pages set the
+  // volume, so there it simply stops.)
+  function fadeAudio(audio, ms, done) {
+    const from = audio.volume, t0 = performance.now();
+    let over = false;
+    const end = () => { if (!over) { over = true; done(); } };
+    const step = (t) => {
+      if (over) return;
+      const k = Math.min(1, (t - t0) / ms);
+      audio.volume = from * (1 - k);
+      if (k < 1) requestAnimationFrame(step); else end();
+    };
+    requestAnimationFrame(step);
+    setTimeout(end, ms + 100); // animation frames pause in background tabs
   }
   // Every card does its own little turn, one after another.
   function cardsTurn() {
@@ -1166,6 +1182,19 @@
       lookUpPreview(egg).then((url) => { if (el.isConnected) play(url); }, fail);
     };
     audio.addEventListener("playing", turnOnce);
+    // Fade out over the clip's last few seconds. The volume is worked out from the time left on
+    // every frame, so seeking back restores it; moving the volume slider sets the new level.
+    const fadeSecs = Math.max(0, Number(egg.fadeOut ?? 3) || 0);
+    let level = audio.volume, lastSet = audio.volume;
+    audio.addEventListener("volumechange", () => { if (Math.abs(audio.volume - lastSet) > 0.002) level = audio.volume; });
+    const tick = () => {
+      if (!el.isConnected || audio.paused || el.classList.contains("egg-out")) return;
+      const left = audio.duration - audio.currentTime;
+      const v = level * (fadeSecs && Number.isFinite(left) ? Math.min(1, Math.max(0, left / fadeSecs)) : 1);
+      if (Math.abs(audio.volume - v) > 0.002) { lastSet = v; audio.volume = v; }
+      requestAnimationFrame(tick);
+    };
+    audio.addEventListener("playing", () => requestAnimationFrame(tick));
     audio.addEventListener("ended", () => { eggTimer = setTimeout(closeEgg, 1500); });
     audio.addEventListener("error", () => { if (!el.isConnected || !audio.getAttribute("src")) return; if (egg.track && egg.search && !lookedUp) fresh(); else fail(); });
     if (egg.preview) play(egg.preview); else if (egg.track && egg.search) fresh(); else fail();

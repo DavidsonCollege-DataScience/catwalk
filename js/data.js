@@ -381,6 +381,7 @@ window.DS_DATA = (function () {
       link: "https://music.apple.com/us/album/im-too-sexy/715829294?i=715829705",
       start: 0,
       volume: 0.5, // starting volume, 0 to 1
+      fadeOut: 3, // seconds the song fades out at the end of the clip (0 for none)
       // GIPHY clip shown (silent, looping) while the song plays. Loaded from GIPHY, credited
       // with a link back to `page`. Set to null to leave it out.
       gif: {

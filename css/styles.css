@@ -515,6 +515,7 @@ body.resizing { cursor: row-resize; user-select: none; }
   background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-lg); overflow: hidden;
   animation: toast-in 220ms ease;
 }
+.egg.egg-out { opacity: 0; transform: translateY(6px); transition: opacity 450ms ease, transform 450ms ease; }
 .egg-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px 8px 12px; font-size: 12.5px; font-weight: 600; font-style: italic; }
 .egg-body { padding: 12px; background: linear-gradient(135deg, #1f2937, #7a0a1c); color: #fff; }
 .egg-gif { position: relative; margin: 0 0 10px; border-radius: 8px; overflow: hidden; background: #000; aspect-ratio: 2 / 1; }
