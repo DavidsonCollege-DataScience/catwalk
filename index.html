@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CatWalk · Data Science Major Planner · Davidson</title>
+  <meta name="description" content="Plan and compare routes through a student-designed Data Science major at Davidson College.">
+  <script>
+    // Apply the saved theme before first paint to avoid a flash.
+    (function () {
+      try {
+        var t = localStorage.getItem("dsplanner.theme");
+        if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.dataset.theme = t;
+      } catch (e) { document.documentElement.dataset.theme = "light"; }
+    })();
+  </script>
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js" defer></script>
+  <script src="js/data.js" defer></script>
+  <script src="js/schedule.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 18 L9 11 L13 14 L20 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="4" cy="18" r="2" fill="currentColor"/><circle cx="9" cy="11" r="2" fill="currentColor"/><circle cx="13" cy="14" r="2" fill="currentColor"/><circle cx="20" cy="5" r="2" fill="currentColor"/></svg>
+      </div>
+      <div>
+        <h1>CatWalk</h1>
+        <p class="tagline">Model your Data Science major, Wildcat.</p>
+      </div>
+    </div>
+
+    <div class="roadmap-controls">
+      <label class="sr-only" for="roadmapSelect">Roadmap</label>
+      <select id="roadmapSelect" class="select" title="Switch roadmap"></select>
+      <div class="btn-group">
+        <button class="btn" id="btnNew" title="New roadmap">New</button>
+        <button class="btn" id="btnDuplicate" title="Duplicate this roadmap">Duplicate</button>
+        <button class="btn" id="btnRename" title="Rename this roadmap">Rename</button>
+        <button class="btn btn-danger-ghost" id="btnDelete" title="Delete this roadmap">Delete</button>
+      </div>
+      <div class="btn-group">
+        <button class="btn" id="btnCompare" title="Compare saved roadmaps">Compare</button>
+        <div class="menu-wrap">
+          <button class="btn" id="btnExport" aria-haspopup="true" aria-expanded="false">Export ▾</button>
+          <div class="menu" id="exportMenu" role="menu" hidden>
+            <button role="menuitem" data-export="json">Download as JSON</button>
+            <button role="menuitem" data-export="yaml">Download as YAML</button>
+            <button role="menuitem" data-export="all">Download all roadmaps (JSON)</button>
+            <button role="menuitem" data-export="print">Print / save as PDF</button>
+          </div>
+        </div>
+        <button class="btn" id="btnImport" title="Import a roadmap file">Import</button>
+        <input type="file" id="importFile" accept=".json,.yaml,.yml,application/json,text/yaml" hidden>
+      </div>
+      <button class="btn btn-help" id="btnHelp" aria-label="Help" title="How to use the planner (video walkthrough)"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4.9c0 1.9-2.7 2.4-2.7 4.1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17.3" r="1.25" fill="currentColor"/></svg><span class="help-label">Help</span></button>
+      <a class="icon-btn" id="lnkGitHub" href="https://github.com/DavidsonCollege-DataScience/catwalk" target="_blank" rel="noopener" title="CatWalk on GitHub" aria-label="CatWalk on GitHub (opens in a new tab)"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
+      <button class="icon-btn" id="btnTheme" title="Toggle light/dark mode" aria-label="Toggle light or dark mode">
+        <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></g></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" fill="currentColor"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <section class="settings-bar">
+    <div class="setting">
+      <label for="classYear">Class of</label>
+      <select id="classYear" class="select select-sm"></select>
+    </div>
+    <div class="setting">
+      <span class="setting-label" id="spLabel">Senior project</span>
+      <div class="segmented" id="seniorProject" role="radiogroup" aria-labelledby="spLabel"></div>
+    </div>
+    <div class="stats" id="stats" aria-live="polite"></div>
+  </section>
+
+  <main class="app" id="app">
+    <section class="board-wrap" aria-label="Semester plan">
+      <div class="board-toolbar">
+        <label class="toggle"><input type="checkbox" id="showLines" checked> <span>Prerequisite lines</span></label>
+        <span class="legend">
+          <span class="legend-item"><i class="ln ln-ok"></i>prerequisite</span>
+          <span class="legend-item"><i class="ln ln-soft"></i>recommended</span>
+          <span class="legend-item"><i class="dot dot-err"></i>missing prerequisite</span>
+        </span>
+        <span class="toolbar-note"><strong>Unofficial planning tool.</strong> Confirm your plan with your advisers and CIS · saved only in this browser · <button type="button" class="link-btn" id="btnAbout">About</button></span>
+      </div>
+      <div class="board-scroll" id="boardScroll">
+        <div class="board" id="board">
+          <svg class="edges" id="edges" aria-hidden="true"></svg>
+          <svg class="edges edges-top" id="edgesTop" aria-hidden="true"></svg>
+        </div>
+      </div>
+    </section>
+
+    <div class="dock-resizer" id="dockResizer" role="separator" aria-orientation="horizontal" aria-label="Resize the course and checklist panel" tabindex="0" title="Drag to resize · double-click to collapse"><span></span></div>
+
+    <section class="dock" id="dock" aria-label="Courses, checklist and details">
+      <div class="dock-catalog" aria-label="Course catalog">
+        <div class="dock-head">
+          <h2>Courses</h2>
+          <input type="search" id="catalogSearch" class="input input-sm" placeholder="Search code, title, or topic…" autocomplete="off" aria-label="Search courses">
+          <div class="chips" id="catFilters"></div>
+          <button class="btn btn-sm" id="btnCustom" title="Add a course that isn't listed (domain, transfer, abroad)">+ Custom</button>
+          <button class="icon-btn icon-btn-sm" id="btnDock" title="Collapse panel" aria-label="Collapse panel" aria-expanded="true">
+            <svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+        <ul class="catalog-list" id="catalogList"></ul>
+      </div>
+
+      <div class="dock-side" aria-label="Progress and details">
+        <div class="tabs" role="tablist">
+          <button role="tab" class="tab active" data-tab="checklist" aria-selected="true">Checklist</button>
+          <button role="tab" class="tab" data-tab="details" aria-selected="false">Course details</button>
+          <button role="tab" class="tab" data-tab="notes" aria-selected="false">Notes</button>
+        </div>
+        <div class="tab-body" id="tab-checklist"></div>
+        <div class="tab-body" id="tab-details" hidden></div>
+        <div class="tab-body" id="tab-notes" hidden>
+          <label for="notes" class="hint">Notes for this roadmap (advisers, questions, ideas). Saved and exported with the roadmap.</label>
+          <textarea id="notes" class="input notes" rows="8" placeholder="e.g., Ask Prof. Wang whether DAT 305 can count as the stats elective…"></textarea>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="dialog" class="dialog"></dialog>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+</body>
+</html>

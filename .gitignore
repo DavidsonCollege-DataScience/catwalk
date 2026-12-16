@@ -1,0 +1,9 @@
+# OS and editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Node (tools/ has no dependencies, but just in case)
+node_modules/
