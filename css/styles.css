@@ -548,6 +548,13 @@ body.resizing { cursor: row-resize; user-select: none; }
 .logo { cursor: default; user-select: none; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(6px); } }
 
+/* Focus mode: just the board. The board already takes whatever height is free. */
+.focus-exit { display: none; }
+body.focus-mode .focus-exit { display: inline-flex; align-items: center; gap: 6px; }
+body.focus-mode .settings-bar, body.focus-mode .board-toolbar, body.focus-mode .dock, body.focus-mode .dock-resizer,
+body.focus-mode .tagline, body.focus-mode .roadmap-controls > :not(label):not(#roadmapSelect):not(.focus-exit) { display: none; }
+body.focus-mode .app { padding-top: 14px; }
+
 /* ===== Responsive ===== */
 @media (min-width: 821px) {
   body { height: 100vh; overflow: hidden; }   /* app-style: board and dock share the window */

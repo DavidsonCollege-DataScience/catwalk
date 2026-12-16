@@ -1275,6 +1275,7 @@
         <li>Drag courses from the <b>Courses</b> panel onto a semester, or press <b>+</b> to place one in the earliest semester that works.</li>
         <li>Lines show prerequisites; red marks a missing one. Click a card to highlight its chain and see details.</li>
         <li>Mark a semester <b>Abroad</b> to plan study away, and use <b>+ Custom</b> for transfer credit. Need a summer course elsewhere? Use <b>Add summer term</b> at the bottom of a spring column.</li>
+        <li>Want just the board? <b>Focus mode</b> (the corners icon at the top right) hides the panels and controls. Press <b>Esc</b> to come back.</li>
         <li>Keep the <b>Checklist</b> tab green: core requirements, at least ${D.RULES.minCourses} courses and a senior project.</li>
         <li>Try other routes with <b>New</b> or <b>Duplicate</b>, then <b>Compare</b> them.</li>
         <li>Roadmaps live only in this browser. Use <b>Export</b> to keep a copy or share it with your advisers.</li>
@@ -1614,6 +1615,19 @@
     setTimeout(() => el.remove(), action ? 9000 : isErr ? 5000 : 3200);
   }
 
+  // ---------- Focus mode ----------
+  // Just the board: hides the panels, the settings bar and most controls until Esc or "Exit focus mode".
+  const inFocusMode = () => document.body.classList.contains("focus-mode");
+  function setFocusMode(on) {
+    document.body.classList.toggle("focus-mode", on);
+    $("#btnFocus").setAttribute("aria-pressed", String(on));
+    if (on) {
+      $("#btnFocusExit").focus({ preventScroll: true });
+      toast("Focus mode. Press Esc or “Exit focus mode” to bring the panels back.");
+    } else $("#btnFocus").focus({ preventScroll: true });
+    requestAnimationFrame(drawEdges);
+  }
+
   // ---------- Theme ----------
   function toggleTheme() {
     const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
@@ -1742,6 +1756,8 @@
     $("#btnImport").addEventListener("click", () => $("#importFile").click());
     $("#importFile").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) importFile(f); e.target.value = ""; });
     $("#btnTheme").addEventListener("click", toggleTheme);
+    $("#btnFocus").addEventListener("click", () => setFocusMode(true));
+    $("#btnFocusExit").addEventListener("click", () => setFocusMode(false));
 
     $("#classYear").addEventListener("change", (e) => { active().classYear = Number(e.target.value); commit(); });
     $("#graduation").addEventListener("change", (e) => setGraduation(e.target.value));
@@ -1846,7 +1862,11 @@
       }
       const item = e.target.closest && e.target.closest(".cat-item");
       if (item && (e.key === "Enter" || e.key === "+")) { e.preventDefault(); autoAdd(item.dataset.id); return; }
-      if (e.key === "Escape" && selectedId) select(null, false);
+      if (e.key === "Escape") {
+        // First Esc clears a selection; the next one leaves focus mode (unless the easter egg is open).
+        if (selectedId) select(null, false);
+        else if (inFocusMode() && !$("#egg")) setFocusMode(false);
+      }
     });
 
     const ro = new ResizeObserver(() => requestAnimationFrame(drawEdges));
