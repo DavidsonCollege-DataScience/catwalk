@@ -399,7 +399,7 @@ window.DS_DATA = (function () {
     contact: { name: "Prof. Benbow", email: "pebenbow@davidson.edu" },
     // YouTube walkthrough shown in the Help dialog. Paste any YouTube link
     // (watch, youtu.be, shorts or embed); leave "" to show "coming soon".
-    helpVideo: "",
+    helpVideo: "https://youtu.be/8YppSNLYTMY",
     // Shown in the catalog, the checklist and the README.
     opinionNote: "The course categories and the checklist reflect Prof. Benbow's opinions only. They are not an official position of the Davidson Data Science department." };
 })();
