@@ -932,11 +932,20 @@
     const finalSem = rm.semesters[SEM_KEYS[last]];
     const wasAbroad = finalSem.abroad;
     finalSem.abroad = false;
+    // Move a capstone to the semester CIS recommends for this timing (e.g., junior spring when
+    // graduating a year early). A thesis stays put; its warning explains the trade-off.
+    const CAPSTONES = ["capstone-fall", "capstone-spring"];
+    let capstoneMoved = null;
+    if (CAPSTONES.includes(rm.seniorProject) && projectAdvice(rm)) {
+      const better = CAPSTONES.find((k) => k !== rm.seniorProject && !projectAdvice(rm, k));
+      if (better) { rm.seniorProject = better; capstoneMoved = semLabel(projectCards(rm)[0].sem); }
+    }
     if (selectedId && placementOf(selectedId, rm) < 0) selectedId = null;
     commit();
     const notes = [];
     if (moved) notes.push(`${moved} course${moved === 1 ? "" : "s"} from later semesters went back to the course list.`);
     if (wasAbroad) notes.push(`${semLabel(SEM_KEYS[last])} is your final semester now, so it's no longer marked abroad.`);
+    if (capstoneMoved) notes.push(`Your capstone moved to ${capstoneMoved}, the usual semester for this timing.`);
     const msg = `Graduating ${gradDate(rm)}.${notes.length ? " " + notes.join(" ") : ""}`;
     if (!notes.length) { toast(msg); return; }
     toast(msg, false, { label: "Undo", run: () => {
